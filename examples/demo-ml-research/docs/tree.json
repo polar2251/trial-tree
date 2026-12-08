@@ -1,0 +1,118 @@
+{
+  "project": "Compact-RAG",
+  "updated": "2026-12-08",
+  "dashboard": {
+    "best": "T2.2 Cross-Encoder v2 (MRR@10 0.76, p95 44 ms, Recall@20 0.92)",
+    "bottleneck": "Long markdown tables (>4k tokens) still drop recall by 18%",
+    "next": "T3.1 Table-Aware Chunking · T3.2 INT8 ONNX · T3.3 Hard-Negatives"
+  },
+  "tracks": [
+    { "id": "G1", "label": "Track 1 · Retrieval Baseline" },
+    { "id": "G2", "label": "Track 2 · Reranking & Calibration" },
+    { "id": "G3", "label": "Track 3 · Queued Extensions" }
+  ],
+  "nodes": [
+    {
+      "id": "T0",
+      "track": null,
+      "title": "T0 Scope & Kill Criteria",
+      "summary": "Lock MRR@10 ≥ 0.72, p95 ≤ 60 ms, Recall@20 ≥ 0.90",
+      "status": "root",
+      "col": 0,
+      "log_heading": "T0 Scope & Kill Criteria"
+    },
+    {
+      "id": "T1_1",
+      "track": "G1",
+      "title": "T1.1 Dense Bi-Encoder",
+      "summary": "MRR@10 0.58 · Fast (14 ms) but misses exact IDs",
+      "status": "partial",
+      "col": 0,
+      "log_heading": "T1.1 Dense Bi-Encoder"
+    },
+    {
+      "id": "T1_X",
+      "track": "G1",
+      "title": "T1.1 HyDE Expansion",
+      "summary": "p95 310 ms (5× budget) · Hallucinated error codes",
+      "status": "fail",
+      "col": 1,
+      "log_heading": "T1.1 Dense Bi-Encoder"
+    },
+    {
+      "id": "T1_2",
+      "track": "G1",
+      "title": "T1.2 BM25 + Dense RRF",
+      "summary": "MRR@10 0.69 · Recall@20 0.92 (19 ms)",
+      "status": "pass",
+      "col": 0,
+      "log_heading": "T1.2 BM25 + Dense RRF"
+    },
+    {
+      "id": "T2_2",
+      "track": "G2",
+      "title": "T2.2 Cross-Encoder v2",
+      "summary": "MRR@10 0.76 · p95 44 ms · Clears Kill Criteria",
+      "status": "pass",
+      "col": 0,
+      "log_heading": "T2.2 Cross-Encoder v2"
+    },
+    {
+      "id": "T2_1",
+      "track": "G2",
+      "title": "T2.1 Cross-Encoder v1",
+      "summary": "MRR@10 0.41 · Query/doc truncation bug",
+      "status": "fail",
+      "col": 1,
+      "log_heading": "T2.1 Cross-Encoder v1"
+    },
+    {
+      "id": "T2_3",
+      "track": "G2",
+      "title": "T2.3 Abstain Gate",
+      "summary": "High-conf precision 84% · Tables still weak",
+      "status": "partial",
+      "col": 0,
+      "log_heading": "T2.3 Confidence Abstain Gate"
+    },
+    {
+      "id": "T3_1",
+      "track": "G3",
+      "title": "T3.1 Table-Aware Chunks",
+      "summary": "Preserve markdown headers across long tables",
+      "status": "planned",
+      "col": 0,
+      "log_heading": "Planned"
+    },
+    {
+      "id": "T3_2",
+      "track": "G3",
+      "title": "T3.2 INT8 ONNX Reranker",
+      "summary": "Cut CPU p95 latency from 44 ms to < 25 ms",
+      "status": "planned",
+      "col": 1,
+      "log_heading": "Planned"
+    },
+    {
+      "id": "T3_3",
+      "track": "G3",
+      "title": "T3.3 Hard-Negative Mining",
+      "summary": "Mine near-miss API pairs to lift MRR@10 > 0.80",
+      "status": "planned",
+      "col": 2,
+      "log_heading": "Planned"
+    }
+  ],
+  "edges": [
+    { "from": "T0", "to": "T1_1", "kind": "main" },
+    { "from": "T1_1", "to": "T1_X", "kind": "fail", "label": "killed" },
+    { "from": "T1_1", "to": "T1_2", "kind": "main" },
+    { "from": "T1_2", "to": "T2_1", "kind": "fail", "label": "bug" },
+    { "from": "T2_1", "to": "T2_2", "kind": "fix", "label": "fix" },
+    { "from": "T1_2", "to": "T2_2", "kind": "main" },
+    { "from": "T2_2", "to": "T2_3", "kind": "main" },
+    { "from": "T2_3", "to": "T3_1", "kind": "planned", "label": "planned" },
+    { "from": "T2_3", "to": "T3_2", "kind": "planned", "label": "planned" },
+    { "from": "T2_3", "to": "T3_3", "kind": "planned", "label": "planned" }
+  ]
+}

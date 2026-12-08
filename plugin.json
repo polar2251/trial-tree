@@ -1,0 +1,10 @@
+{
+  "name": "trial-tree",
+  "displayName": "Trial Tree — Research Experiment Tracker",
+  "version": "1.0.0",
+  "description": "Local-first, token-efficient research experiment tracker using Obsidian JSON Canvas, failure revisit memory, auto-archiving, and zero-dependency SVG/Mermaid export.",
+  "author": "polar2251",
+  "license": "MIT",
+  "repository": "https://github.com/polar2251/trial-tree",
+  "logo": "assets/logo.svg"
+}

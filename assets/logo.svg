@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="Trial Tree Logo">
+  <rect width="120" height="120" rx="24" fill="#F8FAFC" stroke="#DCE2E8" stroke-width="2"/>
+  <!-- Main spine -->
+  <line x1="40" y1="28" x2="40" y2="92" stroke="#2E5E4E" stroke-width="4" stroke-linecap="round"/>
+  <!-- Failed side branch -->
+  <path d="M 40 52 C 56 52, 62 42, 80 42" fill="none" stroke="#7C3238" stroke-width="3" stroke-dasharray="5 4" stroke-linecap="round"/>
+  <!-- Planned side branch -->
+  <path d="M 40 76 C 56 76, 62 84, 80 84" fill="none" stroke="#2B6E73" stroke-width="3" stroke-dasharray="4 3" stroke-linecap="round"/>
+  <!-- Nodes -->
+  <circle cx="40" cy="28" r="9" fill="#F1F3F5" stroke="#5C6773" stroke-width="3"/>
+  <circle cx="40" cy="58" r="9" fill="#EDF2F7" stroke="#3B5B78" stroke-width="3"/>
+  <circle cx="40" cy="90" r="10" fill="#EAF4F0" stroke="#2E5E4E" stroke-width="3.5"/>
+  <circle cx="82" cy="42" r="8" fill="#F9ECEE" stroke="#7C3238" stroke-width="2.5" stroke-dasharray="4 3"/>
+  <circle cx="82" cy="84" r="8" fill="#EBF5F6" stroke="#2B6E73" stroke-width="2.5" stroke-dasharray="4 3"/>
+</svg>
