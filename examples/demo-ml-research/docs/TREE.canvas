@@ -3,142 +3,142 @@
     {
       "id": "group_G1",
       "type": "group",
-      "x": -30,
-      "y": 195,
-      "width": 810,
-      "height": 400,
+      "x": -40,
+      "y": 316,
+      "width": 980,
+      "height": 493,
       "label": "Track 1 · Retrieval Baseline",
-      "color": "#5C6773"
+      "color": "#94A3B8"
     },
     {
       "id": "group_G2",
       "type": "group",
-      "x": -30,
-      "y": 645,
-      "width": 810,
-      "height": 400,
+      "x": -40,
+      "y": 949,
+      "width": 980,
+      "height": 501,
       "label": "Track 2 · Reranking & Calibration",
-      "color": "#5C6773"
+      "color": "#94A3B8"
     },
     {
       "id": "group_G3",
       "type": "group",
-      "x": -30,
-      "y": 1095,
-      "width": 1220,
-      "height": 220,
+      "x": -40,
+      "y": 1590,
+      "width": 1520,
+      "height": 240,
       "label": "Track 3 · Queued Extensions",
-      "color": "#5C6773"
+      "color": "#94A3B8"
     },
     {
       "id": "dashboard",
       "type": "text",
-      "x": -420,
+      "x": -460,
       "y": 0,
-      "width": 350,
-      "height": 340,
+      "width": 370,
+      "height": 420,
       "color": "#2E5E4E",
-      "text": "## Compact-RAG Dashboard\n\n- **Best**: T2.2 Cross-Encoder v2 (MRR@10 0.76, p95 44 ms, Recall@20 0.92)\n- **Bottleneck**: Long markdown tables (>4k tokens) still drop recall by 18%\n- **Queued**: T3.1 Table-Aware Chunking · T3.2 INT8 ONNX · T3.3 Hard-Negatives\n\n---\n**Legend**: Green Pass · Slate Partial · Burgundy Fail · Teal Planned\n\n[[OVERVIEW|Overview & Glossary]] · [[TRIALS|Full Trial Log]]"
+      "text": "**Compact-RAG Dashboard**\n\n- **Best**: T2.2 Cross-Encoder v2 (MRR@10 0.76, p95 44 ms, Recall@20 0.92)\n- **Bottleneck**: Long markdown tables (>4k tokens) still drop recall by 18%\n- **Queued**: T3.1 Table-Aware Chunking · T3.2 INT8 ONNX · T3.3 Hard-Negatives\n\n---\n**Legend**: Green Pass · Slate Partial · Burgundy Fail · Teal Planned\n\n[[OVERVIEW|Overview & Glossary]] · [[TRIALS|Full Trial Log]]"
     },
     {
       "id": "T0",
       "type": "text",
       "x": 0,
       "y": 0,
-      "width": 340,
-      "height": 135,
+      "width": 360,
+      "height": 176,
       "color": "#5C6773",
-      "text": "### T0 Scope & Kill Criteria\nLock MRR@10 ≥ 0.72, p95 ≤ 60 ms, Recall@20 ≥ 0.90\n\n[[TRIALS#T0 Scope & Kill Criteria|→ log]]"
+      "text": "**T0 Scope & Kill Criteria**\nLock MRR@10 ≥ 0.72, p95 ≤ 60 ms, Recall@20 ≥ 0.90\n\n[[TRIALS#T0 Scope & Kill Criteria|→ log]]"
     },
     {
       "id": "T1_1",
       "type": "text",
       "x": 0,
-      "y": 250,
-      "width": 340,
-      "height": 135,
+      "y": 348,
+      "width": 360,
+      "height": 176,
       "color": "#3B5B78",
-      "text": "### T1.1 Dense Bi-Encoder\nMRR@10 0.58 · Fast (14 ms) but misses exact IDs\n\n[[TRIALS#T1.1 Dense Bi-Encoder|→ log]]"
+      "text": "**T1.1 Dense Bi-Encoder**\nMRR@10 0.58 · Fast (14 ms) but misses exact IDs\n\n[[TRIALS#T1.1 Dense Bi-Encoder|→ log]]"
     },
     {
       "id": "T1_X",
       "type": "text",
-      "x": 410,
-      "y": 250,
-      "width": 340,
-      "height": 135,
+      "x": 540,
+      "y": 348,
+      "width": 360,
+      "height": 176,
       "color": "#7C3238",
-      "text": "### T1.1 HyDE Expansion\np95 310 ms (5× budget) · Hallucinated error codes\n\n[[TRIALS#T1.1 Dense Bi-Encoder|→ log]]"
+      "text": "**T1.1 HyDE Expansion**\np95 310 ms (5× budget) · Hallucinated error codes\n\n[[TRIALS#T1.1 Dense Bi-Encoder|→ log]]"
     },
     {
       "id": "T1_2",
       "type": "text",
       "x": 0,
-      "y": 430,
-      "width": 340,
-      "height": 135,
+      "y": 609,
+      "width": 360,
+      "height": 168,
       "color": "#2E5E4E",
-      "text": "### T1.2 BM25 + Dense RRF\nMRR@10 0.69 · Recall@20 0.92 (19 ms)\n\n[[TRIALS#T1.2 BM25 + Dense RRF|→ log]]"
+      "text": "**T1.2 BM25 + Dense RRF**\nMRR@10 0.69 · Recall@20 0.92 (19 ms)\n\n[[TRIALS#T1.2 BM25 + Dense RRF|→ log]]"
     },
     {
       "id": "T2_2",
       "type": "text",
       "x": 0,
-      "y": 700,
-      "width": 340,
-      "height": 135,
+      "y": 981,
+      "width": 360,
+      "height": 176,
       "color": "#2E5E4E",
-      "text": "### T2.2 Cross-Encoder v2\nMRR@10 0.76 · p95 44 ms · Clears Kill Criteria\n\n[[TRIALS#T2.2 Cross-Encoder v2|→ log]]"
+      "text": "**T2.2 Cross-Encoder v2**\nMRR@10 0.76 · p95 44 ms · Clears Kill Criteria\n\n[[TRIALS#T2.2 Cross-Encoder v2|→ log]]"
     },
     {
       "id": "T2_1",
       "type": "text",
-      "x": 410,
-      "y": 700,
-      "width": 340,
-      "height": 135,
+      "x": 540,
+      "y": 981,
+      "width": 360,
+      "height": 168,
       "color": "#7C3238",
-      "text": "### T2.1 Cross-Encoder v1\nMRR@10 0.41 · Query/doc truncation bug\n\n[[TRIALS#T2.1 Cross-Encoder v1|→ log]]"
+      "text": "**T2.1 Cross-Encoder v1**\nMRR@10 0.41 · Query/doc truncation bug\n\n[[TRIALS#T2.1 Cross-Encoder v1|→ log]]"
     },
     {
       "id": "T2_3",
       "type": "text",
       "x": 0,
-      "y": 880,
-      "width": 340,
-      "height": 135,
+      "y": 1242,
+      "width": 360,
+      "height": 176,
       "color": "#3B5B78",
-      "text": "### T2.3 Abstain Gate\nHigh-conf precision 84% · Tables still weak\n\n[[TRIALS#T2.3 Confidence Abstain Gate|→ log]]"
+      "text": "**T2.3 Abstain Gate**\nHigh-conf precision 84% · Tables still weak\n\n[[TRIALS#T2.3 Confidence Abstain Gate|→ log]]"
     },
     {
       "id": "T3_1",
       "type": "text",
       "x": 0,
-      "y": 1150,
-      "width": 340,
-      "height": 135,
+      "y": 1622,
+      "width": 360,
+      "height": 176,
       "color": "#2B6E73",
-      "text": "### T3.1 Table-Aware Chunks\nPreserve markdown headers across long tables\n\n[[TRIALS#Planned|→ planned]]"
+      "text": "**T3.1 Table-Aware Chunks**\nPreserve markdown headers across long tables\n\n[[TRIALS#Planned|→ planned]]"
     },
     {
       "id": "T3_2",
       "type": "text",
-      "x": 410,
-      "y": 1150,
-      "width": 340,
-      "height": 135,
+      "x": 540,
+      "y": 1622,
+      "width": 360,
+      "height": 176,
       "color": "#2B6E73",
-      "text": "### T3.2 INT8 ONNX Reranker\nCut CPU p95 latency from 44 ms to < 25 ms\n\n[[TRIALS#Planned|→ planned]]"
+      "text": "**T3.2 INT8 ONNX Reranker**\nCut CPU p95 latency from 44 ms to < 25 ms\n\n[[TRIALS#Planned|→ planned]]"
     },
     {
       "id": "T3_3",
       "type": "text",
-      "x": 820,
-      "y": 1150,
-      "width": 340,
-      "height": 135,
+      "x": 1080,
+      "y": 1622,
+      "width": 360,
+      "height": 176,
       "color": "#2B6E73",
-      "text": "### T3.3 Hard-Negative Mining\nMine near-miss API pairs to lift MRR@10 > 0.80\n\n[[TRIALS#Planned|→ planned]]"
+      "text": "**T3.3 Hard-Negative Mining**\nMine near-miss API pairs to lift MRR@10 > 0.80\n\n[[TRIALS#Planned|→ planned]]"
     }
   ],
   "edges": [

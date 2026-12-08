@@ -70,18 +70,45 @@ EDGE_COLORS: dict[str, str] = {
 
 HEX_TO_STATUS: dict[str, str] = {v["hex"].upper(): k for k, v in PALETTE.items()}
 
-CARD_W = 340
-CARD_H = 135
-COL_STEP = 410
-ROW_STEP = 180
-GROUP_PAD_X = 30
-GROUP_PAD_TOP = 55
-GROUP_PAD_BOTTOM = 30
-GROUP_GAP = 50
-DASH_X = -420
+CARD_W = 360
+CARD_MIN_H = 168
+COL_GAP = 180
+COL_STEP = CARD_W + COL_GAP
+ROW_GAP = 85
+GROUP_PAD_X = 40
+GROUP_PAD_TOP = 32
+GROUP_PAD_BOTTOM = 32
+GROUP_GAP = 140
+DASH_X = -460
 DASH_Y = 0
-DASH_W = 350
-DASH_H = 340
+DASH_W = 370
+DASH_MIN_H = 420
+GROUP_BORDER_HEX = "#94A3B8"
+
+OBSIDIAN_CSS_SNIPPET = """/* Trial Tree — Clean Obsidian Canvas Styling */
+.canvas-node-content {
+  padding: 14px 16px !important;
+  line-height: 1.5 !important;
+  font-size: 13.5px !important;
+}
+.canvas-node-container {
+  border-radius: 12px !important;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06) !important;
+}
+.canvas-group-label {
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.02em !important;
+  padding: 4px 12px !important;
+  border-radius: 8px !important;
+}
+.canvas-path-label {
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  padding: 2px 8px !important;
+  border-radius: 999px !important;
+}
+"""
 
 
 def _today() -> str:
@@ -187,6 +214,22 @@ def _choose_edge_sides(
     return ("right", "bottom") if dx > sx else ("left", "bottom")
 
 
+def _estimate_card_height(title: str, summary: str) -> int:
+    """Estimate scrollbar-free Obsidian card height from wrapped Latin/CJK lines."""
+    title_lines = max(1, len(_wrap_text(title, max_units=34, max_lines=3)))
+    summary_lines = max(1, len(_wrap_text(summary, max_units=38, max_lines=5)))
+    # Top/bottom padding (38) + title (28/line) + gap (10) + summary (24/line) + link (32) + safety (20)
+    est = 38 + title_lines * 28 + 10 + summary_lines * 24 + 32 + 20
+    return max(CARD_MIN_H, est)
+
+
+def _estimate_dash_height(lines: list[str]) -> int:
+    total = 0
+    for ln in lines:
+        total += max(1, len(_wrap_text(ln, max_units=36, max_lines=6)))
+    return max(DASH_MIN_H, 165 + total * 24)
+
+
 def build_canvas(spec: dict[str, Any]) -> dict[str, Any]:
     """Compute a deterministic, zero-overlap Obsidian JSON Canvas from tree.json."""
     project = spec.get("project", "Research Project")
@@ -213,12 +256,12 @@ def build_canvas(spec: dict[str, Any]) -> dict[str, Any]:
     text_nodes: list[dict[str, Any]] = []
     node_coords: dict[str, dict[str, Any]] = {}
 
-    # Pinned Dashboard card on the left
+    # Pinned Dashboard card on the left (dynamically sized to never clip)
     best = dash.get("best", "TBD")
     bottleneck = dash.get("bottleneck", "None")
     next_step = dash.get("next", "TBD")
     dash_text = (
-        f"## {project} Dashboard\n\n"
+        f"**{project} Dashboard**\n\n"
         f"- **Best**: {best}\n"
         f"- **Bottleneck**: {bottleneck}\n"
         f"- **Queued**: {next_step}\n\n"
@@ -226,6 +269,7 @@ def build_canvas(spec: dict[str, Any]) -> dict[str, Any]:
         "**Legend**: Green Pass · Slate Partial · Burgundy Fail · Teal Planned\n\n"
         "[[OVERVIEW|Overview & Glossary]] · [[TRIALS|Full Trial Log]]"
     )
+    dash_h = _estimate_dash_height([best, bottleneck, next_step])
     text_nodes.append(
         {
             "id": "dashboard",
@@ -233,7 +277,7 @@ def build_canvas(spec: dict[str, Any]) -> dict[str, Any]:
             "x": DASH_X,
             "y": DASH_Y,
             "width": DASH_W,
-            "height": DASH_H,
+            "height": dash_h,
             "color": PALETTE["pass"]["hex"],
             "text": dash_text,
         }
@@ -241,7 +285,7 @@ def build_canvas(spec: dict[str, Any]) -> dict[str, Any]:
 
     cursor_y = 0
 
-    def _emit_card(node: dict[str, Any], x: int, y: int) -> None:
+    def _emit_card(node: dict[str, Any], x: int, y: int, h: int) -> None:
         status = node.get("status", "partial")
         style = PALETTE.get(status, PALETTE["partial"])
         title = node["title"]
@@ -250,44 +294,61 @@ def build_canvas(spec: dict[str, Any]) -> dict[str, Any]:
             "Planned" if status == "planned" else title
         )
         link_label = "→ planned" if status == "planned" else "→ log"
-        card_text = f"### {title}\n{summary}\n\n[[TRIALS#{heading}|{link_label}]]"
+        card_text = f"**{title}**\n{summary}\n\n[[TRIALS#{heading}|{link_label}]]"
         entry = {
             "id": node["id"],
             "type": "text",
             "x": x,
             "y": y,
             "width": CARD_W,
-            "height": CARD_H,
+            "height": h,
             "color": style["hex"],
             "text": card_text,
         }
         text_nodes.append(entry)
         node_coords[node["id"]] = entry
 
+    def _layout_block(block_nodes: list[dict[str, Any]], base_y: int) -> tuple[int, int]:
+        """Lay out a block of nodes with dynamic per-row heights. Returns (max_col, total_height)."""
+        grid = _assign_grid(block_nodes)
+        row_heights: dict[int, int] = {}
+        node_heights: dict[str, int] = {}
+        for node in block_nodes:
+            r, _ = grid[node["id"]]
+            h = _estimate_card_height(node["title"], node.get("summary", ""))
+            node_heights[node["id"]] = h
+            row_heights[r] = max(row_heights.get(r, CARD_MIN_H), h)
+
+        max_row = max(r for r, _ in grid.values())
+        max_col = max(c for _, c in grid.values())
+        row_y: dict[int, int] = {}
+        y_acc = base_y
+        for r in range(max_row + 1):
+            row_y[r] = y_acc
+            y_acc += row_heights.get(r, CARD_MIN_H) + ROW_GAP
+
+        for node in block_nodes:
+            r, c = grid[node["id"]]
+            _emit_card(node, c * COL_STEP, row_y[r], node_heights[node["id"]])
+
+        total_h = (y_acc - ROW_GAP) - base_y
+        return max_col, total_h
+
     # Place ungrouped (root) nodes
     if ungrouped:
-        grid = _assign_grid(ungrouped)
-        max_row = max(r for r, _ in grid.values())
-        for node in ungrouped:
-            r, c = grid[node["id"]]
-            _emit_card(node, c * COL_STEP, cursor_y + r * ROW_STEP)
-        cursor_y += max_row * ROW_STEP + CARD_H + GROUP_GAP + 10
+        _, block_h = _layout_block(ungrouped, cursor_y)
+        cursor_y += block_h + GROUP_GAP
 
     # Place each Track group + its cards
     for tid in track_order:
         tnodes = by_track.get(tid, [])
         if not tnodes:
             continue
-        grid = _assign_grid(tnodes)
-        max_row = max(r for r, _ in grid.values())
-        max_col = max(c for _, c in grid.values())
-
         group_x = -GROUP_PAD_X
         group_y = cursor_y
+        max_col, block_h = _layout_block(tnodes, group_y + GROUP_PAD_TOP)
         group_w = max_col * COL_STEP + CARD_W + 2 * GROUP_PAD_X
-        group_h = (
-            GROUP_PAD_TOP + max_row * ROW_STEP + CARD_H + GROUP_PAD_BOTTOM
-        )
+        group_h = GROUP_PAD_TOP + block_h + GROUP_PAD_BOTTOM
         group_nodes.append(
             {
                 "id": f"group_{tid}",
@@ -297,13 +358,9 @@ def build_canvas(spec: dict[str, Any]) -> dict[str, Any]:
                 "width": group_w,
                 "height": group_h,
                 "label": track_labels.get(tid, tid),
-                "color": PALETTE["root"]["hex"],
+                "color": GROUP_BORDER_HEX,
             }
         )
-        card_base_y = group_y + GROUP_PAD_TOP
-        for node in tnodes:
-            r, c = grid[node["id"]]
-            _emit_card(node, c * COL_STEP, card_base_y + r * ROW_STEP)
         cursor_y = group_y + group_h + GROUP_GAP
 
     # Build edges
@@ -480,6 +537,18 @@ tags: [research, trial-log]
                     ],
                 },
             )
+        snippets_dir = obs_dir / "snippets"
+        snippets_dir.mkdir(parents=True, exist_ok=True)
+        (snippets_dir / "trial-tree.css").write_text(
+            OBSIDIAN_CSS_SNIPPET, encoding="utf-8"
+        )
+        appearance_path = obs_dir / "appearance.json"
+        appearance = _read_json(appearance_path) if appearance_path.exists() else {}
+        enabled = list(appearance.get("enabledCssSnippets", []))
+        if "trial-tree" not in enabled:
+            enabled.append("trial-tree")
+        appearance["enabledCssSnippets"] = enabled
+        _write_json(appearance_path, appearance)
 
     print(f"Initialized Trial Tree in {docs_dir}")
     return 0
@@ -857,17 +926,22 @@ def cmd_export_svg(args: argparse.Namespace) -> int:
         f'  <rect x="{min_x}" y="{min_y}" width="{vb_w}" height="{vb_h}" rx="18" fill="#FFFFFF"/>'
     )
 
-    # 1. Track Groups
+    # 1. Track Groups (floating pill header above group box, matching Obsidian)
     for n in nodes:
         if n.get("type") != "group":
             continue
         lbl = html.escape(n.get("label", ""))
+        pill_w = max(120, int(_display_width(n.get("label", "")) * 8.2 + 28))
         svg.append(
             f'  <rect x="{n["x"]}" y="{n["y"]}" width="{n["width"]}" height="{n["height"]}" '
-            f'rx="14" fill="#F8FAFC" stroke="#DCE2E8" stroke-width="1.5"/>'
+            f'rx="14" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>'
         )
         svg.append(
-            f'  <text x="{n["x"] + 18}" y="{n["y"] + 28}" class="font group-label">{lbl}</text>'
+            f'  <rect x="{n["x"]}" y="{n["y"] - 30}" width="{pill_w}" height="24" '
+            f'rx="8" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.2"/>'
+        )
+        svg.append(
+            f'  <text x="{n["x"] + 14}" y="{n["y"] - 13}" class="font group-label">{lbl}</text>'
         )
 
     # 2. Edges
