@@ -21,41 +21,46 @@ import sys
 from pathlib import Path
 from typing import Any
 
-# Academic 5-color palette (never Orange + Navy)
+# Academic 5-color palette (never Orange + Navy; dual-encoded with geometric glyphs)
 PALETTE: dict[str, dict[str, str]] = {
     "root": {
         "hex": "#5C6773",
-        "fill": "#F1F3F5",
-        "text": "#242B33",
+        "fill": "#F4F6F8",
+        "text": "#1E293B",
         "badge": "ROOT",
+        "glyph": "◎",
         "dash": "",
     },
     "pass": {
         "hex": "#2E5E4E",
-        "fill": "#EAF4F0",
-        "text": "#18332A",
+        "fill": "#ECF5F1",
+        "text": "#143026",
         "badge": "PASS",
+        "glyph": "◆",
         "dash": "",
     },
     "partial": {
         "hex": "#3B5B78",
-        "fill": "#EDF2F7",
-        "text": "#1E3346",
+        "fill": "#EFF4F8",
+        "text": "#1B3147",
         "badge": "PARTIAL",
+        "glyph": "◐",
         "dash": "",
     },
     "fail": {
-        "hex": "#7C3238",
-        "fill": "#F9ECEE",
-        "text": "#4D1D21",
+        "hex": "#9E474E",
+        "fill": "#FBF3F4",
+        "text": "#592227",
         "badge": "FAIL",
+        "glyph": "✕",
         "dash": "6 4",
     },
     "planned": {
         "hex": "#2B6E73",
-        "fill": "#EBF5F6",
-        "text": "#183D40",
+        "fill": "#F0F8F8",
+        "text": "#184144",
         "badge": "PLANNED",
+        "glyph": "◇",
         "dash": "5 4",
     },
 }
@@ -63,50 +68,71 @@ PALETTE: dict[str, dict[str, str]] = {
 EDGE_COLORS: dict[str, str] = {
     "main": "#2E5E4E",
     "partial": "#3B5B78",
-    "fail": "#7C3238",
+    "fail": "#9E474E",
     "fix": "#3B5B78",
     "planned": "#2B6E73",
 }
 
 HEX_TO_STATUS: dict[str, str] = {v["hex"].upper(): k for k, v in PALETTE.items()}
 
-CARD_W = 360
-CARD_MIN_H = 168
-COL_GAP = 180
-COL_STEP = CARD_W + COL_GAP
-ROW_GAP = 85
-GROUP_PAD_X = 40
-GROUP_PAD_TOP = 32
-GROUP_PAD_BOTTOM = 32
-GROUP_GAP = 140
-DASH_X = -460
-DASH_Y = 0
-DASH_W = 370
-DASH_MIN_H = 420
-GROUP_BORDER_HEX = "#94A3B8"
+# Visual hierarchy sizing: Main spine cards are wider/prominent; side fail/planned cards recede
+CARD_MAIN_W = 380
+CARD_SIDE_W = 315
+CARD_MIN_H = 156
+COL_GAP = 165
+COL_STEP = CARD_MAIN_W + COL_GAP
+ROW_GAP = 76
+GROUP_PAD_X = 36
+GROUP_PAD_TOP = 30
+GROUP_PAD_BOTTOM = 30
+GROUP_GAP = 128
+DASH_MIN_H = 175
+DASH_GAP = 64
+GROUP_BORDER_HEX = "#CBD5E1"
 
-OBSIDIAN_CSS_SNIPPET = """/* Trial Tree — Clean Obsidian Canvas Styling */
+OBSIDIAN_CSS_SNIPPET = """/* Trial Tree — Design-Craft Obsidian Canvas Styling (Light & Dark) */
 .canvas-node-content {
-  padding: 14px 16px !important;
-  line-height: 1.5 !important;
+  padding: 14px 18px !important;
+  line-height: 1.52 !important;
   font-size: 13.5px !important;
+  font-variant-numeric: tabular-nums !important;
 }
 .canvas-node-container {
   border-radius: 12px !important;
-  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06) !important;
+  transition: box-shadow 140ms ease !important;
+}
+.theme-light .canvas-node-container {
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05) !important;
+}
+.theme-dark .canvas-node-container {
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.32) !important;
+}
+.canvas-node.is-focused .canvas-node-container {
+  box-shadow: 0 6px 20px rgba(46, 94, 78, 0.16) !important;
 }
 .canvas-group-label {
-  font-size: 13px !important;
+  font-size: 12.5px !important;
   font-weight: 700 !important;
-  letter-spacing: 0.02em !important;
+  letter-spacing: 0.03em !important;
   padding: 4px 12px !important;
   border-radius: 8px !important;
 }
+.theme-light .canvas-group-label {
+  background-color: #F1F5F9 !important;
+  color: #334155 !important;
+  border: 1px solid #CBD5E1 !important;
+}
+.theme-dark .canvas-group-label {
+  background-color: #1E293B !important;
+  color: #E2E8F0 !important;
+  border: 1px solid #475569 !important;
+}
 .canvas-path-label {
-  font-size: 12px !important;
+  font-size: 11.5px !important;
   font-weight: 600 !important;
-  padding: 2px 8px !important;
+  padding: 2px 9px !important;
   border-radius: 999px !important;
+  font-variant-numeric: tabular-nums !important;
 }
 """
 
@@ -214,20 +240,34 @@ def _choose_edge_sides(
     return ("right", "bottom") if dx > sx else ("left", "bottom")
 
 
-def _estimate_card_height(title: str, summary: str) -> int:
+def _card_width_for(node: dict[str, Any]) -> int:
+    """Apply Squint Test hierarchy: main spine cards are prominent, fail/planned recede."""
+    status = node.get("status", "partial")
+    col = int(node.get("col", 0))
+    if col == 0 and status in ("root", "pass", "partial"):
+        return CARD_MAIN_W
+    if status in ("fail", "planned"):
+        return CARD_SIDE_W
+    return CARD_MAIN_W
+
+
+def _estimate_card_height(title: str, summary: str, card_w: int) -> int:
     """Estimate scrollbar-free Obsidian card height from wrapped Latin/CJK lines."""
-    title_lines = max(1, len(_wrap_text(title, max_units=34, max_lines=3)))
-    summary_lines = max(1, len(_wrap_text(summary, max_units=38, max_lines=5)))
-    # Top/bottom padding (38) + title (28/line) + gap (10) + summary (24/line) + link (32) + safety (20)
-    est = 38 + title_lines * 28 + 10 + summary_lines * 24 + 32 + 20
+    scale = card_w / float(CARD_MAIN_W)
+    title_units = max(24.0, 34.0 * scale)
+    sum_units = max(28.0, 40.0 * scale)
+    title_lines = max(1, len(_wrap_text(title, max_units=title_units, max_lines=3)))
+    summary_lines = max(1, len(_wrap_text(summary, max_units=sum_units, max_lines=5)))
+    est = 36 + title_lines * 26 + 8 + summary_lines * 24 + 32 + 20
     return max(CARD_MIN_H, est)
 
 
-def _estimate_dash_height(lines: list[str]) -> int:
+def _estimate_banner_height(lines: list[str], banner_w: int) -> int:
+    max_units = max(54.0, (banner_w - 48) / 8.2)
     total = 0
     for ln in lines:
-        total += max(1, len(_wrap_text(ln, max_units=36, max_lines=6)))
-    return max(DASH_MIN_H, 165 + total * 24)
+        total += max(1, len(_wrap_text(ln, max_units=max_units, max_lines=3)))
+    return max(DASH_MIN_H, 108 + total * 24)
 
 
 def build_canvas(spec: dict[str, Any]) -> dict[str, Any]:
@@ -256,36 +296,11 @@ def build_canvas(spec: dict[str, Any]) -> dict[str, Any]:
     text_nodes: list[dict[str, Any]] = []
     node_coords: dict[str, dict[str, Any]] = {}
 
-    # Pinned Dashboard card on the left (dynamically sized to never clip)
-    best = dash.get("best", "TBD")
-    bottleneck = dash.get("bottleneck", "None")
-    next_step = dash.get("next", "TBD")
-    dash_text = (
-        f"**{project} Dashboard**\n\n"
-        f"- **Best**: {best}\n"
-        f"- **Bottleneck**: {bottleneck}\n"
-        f"- **Queued**: {next_step}\n\n"
-        "---\n"
-        "**Legend**: Green Pass · Slate Partial · Burgundy Fail · Teal Planned\n\n"
-        "[[OVERVIEW|Overview & Glossary]] · [[TRIALS|Full Trial Log]]"
-    )
-    dash_h = _estimate_dash_height([best, bottleneck, next_step])
-    text_nodes.append(
-        {
-            "id": "dashboard",
-            "type": "text",
-            "x": DASH_X,
-            "y": DASH_Y,
-            "width": DASH_W,
-            "height": dash_h,
-            "color": PALETTE["pass"]["hex"],
-            "text": dash_text,
-        }
-    )
-
     cursor_y = 0
+    max_canvas_right = CARD_MAIN_W + GROUP_PAD_X
 
-    def _emit_card(node: dict[str, Any], x: int, y: int, h: int) -> None:
+    def _emit_card(node: dict[str, Any], x: int, y: int, w: int, h: int) -> None:
+        nonlocal max_canvas_right
         status = node.get("status", "partial")
         style = PALETTE.get(status, PALETTE["partial"])
         title = node["title"]
@@ -294,33 +309,41 @@ def build_canvas(spec: dict[str, Any]) -> dict[str, Any]:
             "Planned" if status == "planned" else title
         )
         link_label = "→ planned" if status == "planned" else "→ log"
-        card_text = f"**{title}**\n{summary}\n\n[[TRIALS#{heading}|{link_label}]]"
+        # Dual encoding: geometric glyph + status color + border
+        card_text = (
+            f"**{style['glyph']} {title}**\n"
+            f"{summary}\n\n"
+            f"[[TRIALS#{heading}|{link_label}]]"
+        )
         entry = {
             "id": node["id"],
             "type": "text",
             "x": x,
             "y": y,
-            "width": CARD_W,
+            "width": w,
             "height": h,
             "color": style["hex"],
             "text": card_text,
         }
         text_nodes.append(entry)
         node_coords[node["id"]] = entry
+        max_canvas_right = max(max_canvas_right, x + w + GROUP_PAD_X)
 
     def _layout_block(block_nodes: list[dict[str, Any]], base_y: int) -> tuple[int, int]:
-        """Lay out a block of nodes with dynamic per-row heights. Returns (max_col, total_height)."""
+        """Lay out a block of nodes with dynamic per-row heights. Returns (right_edge, total_height)."""
         grid = _assign_grid(block_nodes)
         row_heights: dict[int, int] = {}
-        node_heights: dict[str, int] = {}
+        node_dims: dict[str, tuple[int, int]] = {}
+        max_right = CARD_MAIN_W
         for node in block_nodes:
-            r, _ = grid[node["id"]]
-            h = _estimate_card_height(node["title"], node.get("summary", ""))
-            node_heights[node["id"]] = h
+            r, c = grid[node["id"]]
+            w = _card_width_for(node)
+            h = _estimate_card_height(node["title"], node.get("summary", ""), w)
+            node_dims[node["id"]] = (w, h)
             row_heights[r] = max(row_heights.get(r, CARD_MIN_H), h)
+            max_right = max(max_right, c * COL_STEP + w)
 
         max_row = max(r for r, _ in grid.values())
-        max_col = max(c for _, c in grid.values())
         row_y: dict[int, int] = {}
         y_acc = base_y
         for r in range(max_row + 1):
@@ -329,10 +352,11 @@ def build_canvas(spec: dict[str, Any]) -> dict[str, Any]:
 
         for node in block_nodes:
             r, c = grid[node["id"]]
-            _emit_card(node, c * COL_STEP, row_y[r], node_heights[node["id"]])
+            w, h = node_dims[node["id"]]
+            _emit_card(node, c * COL_STEP, row_y[r], w, h)
 
         total_h = (y_acc - ROW_GAP) - base_y
-        return max_col, total_h
+        return max_right, total_h
 
     # Place ungrouped (root) nodes
     if ungrouped:
@@ -346,8 +370,8 @@ def build_canvas(spec: dict[str, Any]) -> dict[str, Any]:
             continue
         group_x = -GROUP_PAD_X
         group_y = cursor_y
-        max_col, block_h = _layout_block(tnodes, group_y + GROUP_PAD_TOP)
-        group_w = max_col * COL_STEP + CARD_W + 2 * GROUP_PAD_X
+        max_right, block_h = _layout_block(tnodes, group_y + GROUP_PAD_TOP)
+        group_w = max_right + 2 * GROUP_PAD_X
         group_h = GROUP_PAD_TOP + block_h + GROUP_PAD_BOTTOM
         group_nodes.append(
             {
@@ -361,7 +385,35 @@ def build_canvas(spec: dict[str, Any]) -> dict[str, Any]:
                 "color": GROUP_BORDER_HEX,
             }
         )
+        max_canvas_right = max(max_canvas_right, group_x + group_w)
         cursor_y = group_y + group_h + GROUP_GAP
+
+    # Full-width Top Header Dashboard Banner (eliminates empty left-column void)
+    best = dash.get("best", "TBD")
+    bottleneck = dash.get("bottleneck", "None")
+    next_step = dash.get("next", "TBD")
+    banner_x = -GROUP_PAD_X
+    banner_w = max(780, max_canvas_right - banner_x)
+    banner_h = _estimate_banner_height([best, bottleneck, next_step], banner_w)
+    banner_y = -(banner_h + DASH_GAP)
+    dash_text = (
+        f"**{project} · Trial Tree Dashboard**    "
+        "[[OVERVIEW|Overview & Glossary]] · [[TRIALS|Full Trial Log]]\n\n"
+        f"- **Best**: {best}\n"
+        f"- **Bottleneck**: {bottleneck}\n"
+        f"- **Queued**: {next_step}\n\n"
+        "◆ Pass  ·  ◐ Partial  ·  ✕ Fail/Killed  ·  ◇ Planned  ·  ◎ Root"
+    )
+    dashboard_node = {
+        "id": "dashboard",
+        "type": "text",
+        "x": banner_x,
+        "y": banner_y,
+        "width": banner_w,
+        "height": banner_h,
+        "color": PALETTE["pass"]["hex"],
+        "text": dash_text,
+    }
 
     # Build edges
     canvas_edges: list[dict[str, Any]] = []
@@ -391,7 +443,7 @@ def build_canvas(spec: dict[str, Any]) -> dict[str, Any]:
         canvas_edges.append(e_obj)
 
     # Groups MUST precede child text nodes so cards render on top in Obsidian
-    return {"nodes": group_nodes + text_nodes, "edges": canvas_edges}
+    return {"nodes": group_nodes + [dashboard_node] + text_nodes, "edges": canvas_edges}
 
 
 def cmd_init(args: argparse.Namespace) -> int:
@@ -895,7 +947,7 @@ def cmd_export_svg(args: argparse.Namespace) -> int:
         f'width="{vb_w}" height="{vb_h}" role="img" aria-label="Trial Tree Diagram">',
         "  <defs>",
         "    <style>",
-        "      .font { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif; }",
+        "      .font { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif; font-variant-numeric: tabular-nums; }",
         "      .group-label { font-size: 13px; font-weight: 700; fill: #4A5568; letter-spacing: 0.02em; }",
         "      .card-title { font-size: 14px; font-weight: 700; }",
         "      .card-body { font-size: 12px; fill: #334155; }",
@@ -991,34 +1043,21 @@ def cmd_export_svg(args: argparse.Namespace) -> int:
         title, body_lines = _parse_card_text(n.get("text", ""))
 
         if n["id"] == "dashboard":
+            # Clean top banner without anti-pattern one-sided accent bar
             svg.append(
                 f'  <rect x="{x}" y="{y}" width="{w}" height="{h}" rx="14" '
-                f'fill="#F8FAF9" stroke="#2E5E4E" stroke-width="2"/>'
+                f'fill="#F8FAF9" stroke="#2E5E4E" stroke-width="1.8"/>'
             )
+            dash_head = title.split("Overview")[0].strip()
             svg.append(
-                f'  <rect x="{x}" y="{y}" width="{w}" height="8" rx="4" fill="#2E5E4E"/>'
+                f'  <text x="{x + 22}" y="{y + 32}" class="font dash-title">{html.escape(dash_head)}</text>'
             )
-            svg.append(
-                f'  <text x="{x + 18}" y="{y + 34}" class="font dash-title">{html.escape(title)}</text>'
-            )
-            cy = y + 58
-            for bl in body_lines:
-                if bl.startswith("Legend:"):
-                    continue
-                for wrapped in _wrap_text(bl, max_units=40, max_lines=3):
-                    if cy > y + h - 42:
-                        break
-                    svg.append(
-                        f'  <text x="{x + 18}" y="{cy}" class="font dash-body">{html.escape(wrapped)}</text>'
-                    )
-                    cy += 18
-                cy += 4
-            # Legend pills at bottom of dashboard
-            ly = y + h - 26
-            lx = x + 18
+            # Inline legend pills top-right of banner
+            lx = x + w - 318
+            ly = y + 27
             for st_key in ("pass", "partial", "fail", "planned"):
                 st = PALETTE[st_key]
-                pw = 68 if st_key != "planned" else 74
+                pw = 68 if st_key != "planned" else 76
                 svg.append(
                     f'  <rect x="{lx}" y="{ly - 13}" width="{pw}" height="20" rx="10" '
                     f'fill="{st["fill"]}" stroke="{st["hex"]}" stroke-width="1"/>'
@@ -1028,6 +1067,19 @@ def cmd_export_svg(args: argparse.Namespace) -> int:
                     f'class="font badge" fill="{st["text"]}">{st["badge"]}</text>'
                 )
                 lx += pw + 8
+            cy = y + 60
+            max_u = max(60.0, (w - 48) / 7.2)
+            for bl in body_lines:
+                if bl.startswith("◆ Pass") or bl.startswith("Legend:"):
+                    continue
+                for wrapped in _wrap_text(bl, max_units=max_u, max_lines=2):
+                    if cy > y + h - 14:
+                        break
+                    svg.append(
+                        f'  <text x="{x + 22}" y="{cy}" class="font dash-body">{html.escape(wrapped)}</text>'
+                    )
+                    cy += 21
+                cy += 4
             continue
 
         dash_attr = f' stroke-dasharray="{style["dash"]}"' if style["dash"] else ""

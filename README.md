@@ -12,7 +12,7 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2E5E4E.svg" alt="MIT License" /></a>
   <img src="https://img.shields.io/badge/python-3.9%2B%20stdlib%20only-3B5B78.svg" alt="Python 3.9+ stdlib only" />
-  <img src="https://img.shields.io/badge/format-Obsidian%20Canvas%20%2B%20Markdown-5C6773.svg" alt="Obsidian Canvas + Markdown" />
+  <img src="https://img.shields.io/badge/spec-JSON%20Canvas%201.0-5C6773.svg" alt="JSON Canvas 1.0 compliant" />
 </p>
 
 ---

@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-504 -44 2028 1918" width="2028" height="1918" role="img" aria-label="Trial Tree Diagram">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-80 -288 1565 2054" width="1565" height="2054" role="img" aria-label="Trial Tree Diagram">
   <defs>
     <style>
-      .font { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif; }
+      .font { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif; font-variant-numeric: tabular-nums; }
       .group-label { font-size: 13px; font-weight: 700; fill: #4A5568; letter-spacing: 0.02em; }
       .card-title { font-size: 14px; font-weight: 700; }
       .card-body { font-size: 12px; fill: #334155; }
@@ -14,112 +14,108 @@
     <marker id="arr_2E5E4E" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2E5E4E"/></marker>
     <marker id="arr_3B5B78" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3B5B78"/></marker>
     <marker id="arr_5C6773" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5C6773"/></marker>
-    <marker id="arr_7C3238" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7C3238"/></marker>
+    <marker id="arr_9E474E" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9E474E"/></marker>
   </defs>
-  <rect x="-504" y="-44" width="2028" height="1918" rx="18" fill="#FFFFFF"/>
-  <rect x="-40" y="316" width="980" height="493" rx="14" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
-  <rect x="-40" y="286" width="257" height="24" rx="8" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.2"/>
-  <text x="-26" y="303" class="font group-label">Track 1 · Retrieval Baseline</text>
-  <rect x="-40" y="949" width="980" height="501" rx="14" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
-  <rect x="-40" y="919" width="298" height="24" rx="8" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.2"/>
-  <text x="-26" y="936" class="font group-label">Track 2 · Reranking &amp; Calibration</text>
-  <rect x="-40" y="1590" width="1520" height="240" rx="14" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
-  <rect x="-40" y="1560" width="249" height="24" rx="8" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.2"/>
-  <text x="-26" y="1577" class="font group-label">Track 3 · Queued Extensions</text>
-  <path d="M 180.0 176.0 C 180.0 244.8, 180.0 279.2, 180.0 348.0" fill="none" stroke="#2E5E4E" stroke-width="2.5" marker-end="url(#arr_2E5E4E)"/>
-  <path d="M 360.0 436.0 C 432.0 436.0, 468.0 436.0, 540.0 436.0" fill="none" stroke="#7C3238" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arr_7C3238)"/>
-  <rect x="419.5" y="426.0" width="61" height="20" rx="10" fill="#FFFFFF" stroke="#7C3238" stroke-width="1"/>
-  <text x="450.0" y="440.0" text-anchor="middle" class="font edge-lbl" fill="#7C3238">killed</text>
-  <path d="M 180.0 524.0 C 180.0 569.0, 180.0 564.0, 180.0 609.0" fill="none" stroke="#2E5E4E" stroke-width="2.5" marker-end="url(#arr_2E5E4E)"/>
-  <path d="M 360.0 693.0 C 470.0 693.0, 720.0 871.0, 720.0 981.0" fill="none" stroke="#7C3238" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arr_7C3238)"/>
-  <rect x="559.2" y="785.8" width="44" height="20" rx="10" fill="#FFFFFF" stroke="#7C3238" stroke-width="1"/>
-  <text x="581.2" y="799.8" text-anchor="middle" class="font edge-lbl" fill="#7C3238">bug</text>
-  <path d="M 540.0 1065.0 C 468.0 1065.0, 432.0 1069.0, 360.0 1069.0" fill="none" stroke="#3B5B78" stroke-width="1.8" marker-end="url(#arr_3B5B78)"/>
-  <rect x="428.0" y="1057.0" width="44" height="20" rx="10" fill="#FFFFFF" stroke="#3B5B78" stroke-width="1"/>
-  <text x="450.0" y="1071.0" text-anchor="middle" class="font edge-lbl" fill="#3B5B78">fix</text>
-  <path d="M 180.0 777.0 C 180.0 858.6, 180.0 899.4, 180.0 981.0" fill="none" stroke="#2E5E4E" stroke-width="2.5" marker-end="url(#arr_2E5E4E)"/>
-  <path d="M 180.0 1157.0 C 180.0 1202.0, 180.0 1197.0, 180.0 1242.0" fill="none" stroke="#2E5E4E" stroke-width="2.5" marker-end="url(#arr_2E5E4E)"/>
-  <path d="M 180.0 1418.0 C 180.0 1499.6, 180.0 1540.4, 180.0 1622.0" fill="none" stroke="#2B6E73" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arr_2B6E73)"/>
-  <rect x="146.0" y="1510.0" width="68" height="20" rx="10" fill="#FFFFFF" stroke="#2B6E73" stroke-width="1"/>
-  <text x="180.0" y="1524.0" text-anchor="middle" class="font edge-lbl" fill="#2B6E73">planned</text>
-  <path d="M 360.0 1330.0 C 470.0 1330.0, 720.0 1512.0, 720.0 1622.0" fill="none" stroke="#2B6E73" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arr_2B6E73)"/>
-  <rect x="547.2" y="1424.8" width="68" height="20" rx="10" fill="#FFFFFF" stroke="#2B6E73" stroke-width="1"/>
-  <text x="581.2" y="1438.8" text-anchor="middle" class="font edge-lbl" fill="#2B6E73">planned</text>
-  <path d="M 360.0 1330.0 C 470.0 1330.0, 1260.0 1512.0, 1260.0 1622.0" fill="none" stroke="#2B6E73" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arr_2B6E73)"/>
-  <rect x="817.2" y="1424.8" width="68" height="20" rx="10" fill="#FFFFFF" stroke="#2B6E73" stroke-width="1"/>
-  <text x="851.2" y="1438.8" text-anchor="middle" class="font edge-lbl" fill="#2B6E73">planned</text>
-  <rect x="-460" y="0" width="370" height="420" rx="14" fill="#F8FAF9" stroke="#2E5E4E" stroke-width="2"/>
-  <rect x="-460" y="0" width="370" height="8" rx="4" fill="#2E5E4E"/>
-  <text x="-442" y="34" class="font dash-title">Compact-RAG Dashboard</text>
-  <text x="-442" y="58" class="font dash-body">- Best: T2.2 Cross-Encoder v2 (MRR@10</text>
-  <text x="-442" y="76" class="font dash-body">0.76, p95 44 ms, Recall@20 0.92)</text>
-  <text x="-442" y="98" class="font dash-body">- Bottleneck: Long markdown tables (&gt;4k</text>
-  <text x="-442" y="116" class="font dash-body">tokens) still drop recall by 18%</text>
-  <text x="-442" y="138" class="font dash-body">- Queued: T3.1 Table-Aware Chunking ·</text>
-  <text x="-442" y="156" class="font dash-body">T3.2 INT8 ONNX · T3.3 Hard-Negatives</text>
-  <rect x="-442" y="381" width="68" height="20" rx="10" fill="#EAF4F0" stroke="#2E5E4E" stroke-width="1"/>
-  <text x="-408.0" y="395" text-anchor="middle" class="font badge" fill="#18332A">PASS</text>
-  <rect x="-366" y="381" width="68" height="20" rx="10" fill="#EDF2F7" stroke="#3B5B78" stroke-width="1"/>
-  <text x="-332.0" y="395" text-anchor="middle" class="font badge" fill="#1E3346">PARTIAL</text>
-  <rect x="-290" y="381" width="68" height="20" rx="10" fill="#F9ECEE" stroke="#7C3238" stroke-width="1"/>
-  <text x="-256.0" y="395" text-anchor="middle" class="font badge" fill="#4D1D21">FAIL</text>
-  <rect x="-214" y="381" width="74" height="20" rx="10" fill="#EBF5F6" stroke="#2B6E73" stroke-width="1"/>
-  <text x="-177.0" y="395" text-anchor="middle" class="font badge" fill="#183D40">PLANNED</text>
-  <rect x="0" y="0" width="360" height="176" rx="12" fill="#F1F3F5" stroke="#5C6773" stroke-width="2"/>
-  <rect x="284" y="14" width="62" height="20" rx="10" fill="#FFFFFF" stroke="#5C6773" stroke-width="1"/>
-  <text x="315.0" y="28" text-anchor="middle" class="font badge" fill="#5C6773">ROOT</text>
-  <text x="16" y="30" class="font card-title" fill="#242B33">T0 Scope &amp; Kill Criteria</text>
+  <rect x="-80" y="-288" width="1565" height="2054" rx="18" fill="#FFFFFF"/>
+  <rect x="-36" y="298" width="932" height="462" rx="14" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
+  <rect x="-36" y="268" width="257" height="24" rx="8" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.2"/>
+  <text x="-22" y="285" class="font group-label">Track 1 · Retrieval Baseline</text>
+  <rect x="-36" y="888" width="932" height="476" rx="14" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
+  <rect x="-36" y="858" width="298" height="24" rx="8" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.2"/>
+  <text x="-22" y="875" class="font group-label">Track 2 · Reranking &amp; Calibration</text>
+  <rect x="-36" y="1492" width="1477" height="230" rx="14" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
+  <rect x="-36" y="1462" width="249" height="24" rx="8" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.2"/>
+  <text x="-22" y="1479" class="font group-label">Track 3 · Queued Extensions</text>
+  <path d="M 190.0 170.0 C 190.0 233.2, 190.0 264.8, 190.0 328.0" fill="none" stroke="#2E5E4E" stroke-width="2.5" marker-end="url(#arr_2E5E4E)"/>
+  <path d="M 380.0 413.0 C 446.0 413.0, 479.0 413.0, 545.0 413.0" fill="none" stroke="#9E474E" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arr_9E474E)"/>
+  <rect x="432.0" y="403.0" width="61" height="20" rx="10" fill="#FFFFFF" stroke="#9E474E" stroke-width="1"/>
+  <text x="462.5" y="417.0" text-anchor="middle" class="font edge-lbl" fill="#9E474E">killed</text>
+  <path d="M 190.0 498.0 C 190.0 543.0, 190.0 529.0, 190.0 574.0" fill="none" stroke="#2E5E4E" stroke-width="2.5" marker-end="url(#arr_2E5E4E)"/>
+  <path d="M 380.0 652.0 C 490.0 652.0, 702.5 808.0, 702.5 918.0" fill="none" stroke="#9E474E" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arr_9E474E)"/>
+  <rect x="560.5" y="733.8" width="44" height="20" rx="10" fill="#FFFFFF" stroke="#9E474E" stroke-width="1"/>
+  <text x="582.5" y="747.8" text-anchor="middle" class="font edge-lbl" fill="#9E474E">bug</text>
+  <path d="M 545.0 1003.0 C 479.0 1003.0, 446.0 1003.0, 380.0 1003.0" fill="none" stroke="#3B5B78" stroke-width="1.8" marker-end="url(#arr_3B5B78)"/>
+  <rect x="440.5" y="993.0" width="44" height="20" rx="10" fill="#FFFFFF" stroke="#3B5B78" stroke-width="1"/>
+  <text x="462.5" y="1007.0" text-anchor="middle" class="font edge-lbl" fill="#3B5B78">fix</text>
+  <path d="M 190.0 730.0 C 190.0 805.2, 190.0 842.8, 190.0 918.0" fill="none" stroke="#2E5E4E" stroke-width="2.5" marker-end="url(#arr_2E5E4E)"/>
+  <path d="M 190.0 1088.0 C 190.0 1133.0, 190.0 1119.0, 190.0 1164.0" fill="none" stroke="#2E5E4E" stroke-width="2.5" marker-end="url(#arr_2E5E4E)"/>
+  <path d="M 190.0 1334.0 C 190.0 1410.3, 157.5 1445.7, 157.5 1522.0" fill="none" stroke="#2B6E73" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arr_2B6E73)"/>
+  <rect x="139.8" y="1418.0" width="68" height="20" rx="10" fill="#FFFFFF" stroke="#2B6E73" stroke-width="1"/>
+  <text x="173.8" y="1432.0" text-anchor="middle" class="font edge-lbl" fill="#2B6E73">planned</text>
+  <path d="M 380.0 1249.0 C 490.0 1249.0, 702.5 1412.0, 702.5 1522.0" fill="none" stroke="#2B6E73" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arr_2B6E73)"/>
+  <rect x="548.5" y="1334.2" width="68" height="20" rx="10" fill="#FFFFFF" stroke="#2B6E73" stroke-width="1"/>
+  <text x="582.5" y="1348.2" text-anchor="middle" class="font edge-lbl" fill="#2B6E73">planned</text>
+  <path d="M 380.0 1249.0 C 490.0 1249.0, 1247.5 1412.0, 1247.5 1522.0" fill="none" stroke="#2B6E73" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arr_2B6E73)"/>
+  <rect x="821.0" y="1334.2" width="68" height="20" rx="10" fill="#FFFFFF" stroke="#2B6E73" stroke-width="1"/>
+  <text x="855.0" y="1348.2" text-anchor="middle" class="font edge-lbl" fill="#2B6E73">planned</text>
+  <rect x="-36" y="-244" width="1477" height="180" rx="14" fill="#F8FAF9" stroke="#2E5E4E" stroke-width="1.8"/>
+  <text x="-14" y="-212" class="font dash-title">Compact-RAG · Trial Tree Dashboard</text>
+  <rect x="1123" y="-230" width="68" height="20" rx="10" fill="#ECF5F1" stroke="#2E5E4E" stroke-width="1"/>
+  <text x="1157.0" y="-216" text-anchor="middle" class="font badge" fill="#143026">PASS</text>
+  <rect x="1199" y="-230" width="68" height="20" rx="10" fill="#EFF4F8" stroke="#3B5B78" stroke-width="1"/>
+  <text x="1233.0" y="-216" text-anchor="middle" class="font badge" fill="#1B3147">PARTIAL</text>
+  <rect x="1275" y="-230" width="68" height="20" rx="10" fill="#FBF3F4" stroke="#9E474E" stroke-width="1"/>
+  <text x="1309.0" y="-216" text-anchor="middle" class="font badge" fill="#592227">FAIL</text>
+  <rect x="1351" y="-230" width="76" height="20" rx="10" fill="#F0F8F8" stroke="#2B6E73" stroke-width="1"/>
+  <text x="1389.0" y="-216" text-anchor="middle" class="font badge" fill="#184144">PLANNED</text>
+  <text x="-14" y="-184" class="font dash-body">- Best: T2.2 Cross-Encoder v2 (MRR@10 0.76, p95 44 ms, Recall@20 0.92)</text>
+  <text x="-14" y="-159" class="font dash-body">- Bottleneck: Long markdown tables (&gt;4k tokens) still drop recall by 18%</text>
+  <text x="-14" y="-134" class="font dash-body">- Queued: T3.1 Table-Aware Chunking · T3.2 INT8 ONNX · T3.3 Hard-Negatives</text>
+  <rect x="0" y="0" width="380" height="170" rx="12" fill="#F4F6F8" stroke="#5C6773" stroke-width="2"/>
+  <rect x="304" y="14" width="62" height="20" rx="10" fill="#FFFFFF" stroke="#5C6773" stroke-width="1"/>
+  <text x="335.0" y="28" text-anchor="middle" class="font badge" fill="#5C6773">ROOT</text>
+  <text x="16" y="30" class="font card-title" fill="#1E293B">◎ T0 Scope &amp; Kill Criteria</text>
   <text x="16" y="58" class="font card-body">Lock MRR@10 ≥ 0.72, p95 ≤ 60 ms, Recall@20</text>
   <text x="16" y="78" class="font card-body">≥</text>
-  <rect x="0" y="348" width="360" height="176" rx="12" fill="#EDF2F7" stroke="#3B5B78" stroke-width="1.6"/>
-  <rect x="284" y="362" width="62" height="20" rx="10" fill="#FFFFFF" stroke="#3B5B78" stroke-width="1"/>
-  <text x="315.0" y="376" text-anchor="middle" class="font badge" fill="#3B5B78">PARTIAL</text>
-  <text x="16" y="378" class="font card-title" fill="#1E3346">T1.1 Dense Bi-Encoder</text>
-  <text x="16" y="406" class="font card-body">MRR@10 0.58 · Fast (14 ms) but misses</text>
-  <text x="16" y="426" class="font card-body">exact</text>
-  <rect x="540" y="348" width="360" height="176" rx="12" fill="#F9ECEE" stroke="#7C3238" stroke-width="1.6" stroke-dasharray="6 4"/>
-  <rect x="824" y="362" width="62" height="20" rx="10" fill="#FFFFFF" stroke="#7C3238" stroke-width="1"/>
-  <text x="855.0" y="376" text-anchor="middle" class="font badge" fill="#7C3238">FAIL</text>
-  <text x="556" y="378" class="font card-title" fill="#4D1D21">T1.1 HyDE Expansion</text>
-  <text x="556" y="406" class="font card-body">p95 310 ms (5× budget) · Hallucinated</text>
-  <text x="556" y="426" class="font card-body">error</text>
-  <rect x="0" y="609" width="360" height="168" rx="12" fill="#EAF4F0" stroke="#2E5E4E" stroke-width="2"/>
-  <rect x="284" y="623" width="62" height="20" rx="10" fill="#FFFFFF" stroke="#2E5E4E" stroke-width="1"/>
-  <text x="315.0" y="637" text-anchor="middle" class="font badge" fill="#2E5E4E">PASS</text>
-  <text x="16" y="639" class="font card-title" fill="#18332A">T1.2 BM25 + Dense RRF</text>
-  <text x="16" y="667" class="font card-body">MRR@10 0.69 · Recall@20 0.92 (19 ms)</text>
-  <rect x="0" y="981" width="360" height="176" rx="12" fill="#EAF4F0" stroke="#2E5E4E" stroke-width="2"/>
-  <rect x="284" y="995" width="62" height="20" rx="10" fill="#FFFFFF" stroke="#2E5E4E" stroke-width="1"/>
-  <text x="315.0" y="1009" text-anchor="middle" class="font badge" fill="#2E5E4E">PASS</text>
-  <text x="16" y="1011" class="font card-title" fill="#18332A">T2.2 Cross-Encoder v2</text>
-  <text x="16" y="1039" class="font card-body">MRR@10 0.76 · p95 44 ms · Clears Kill</text>
-  <text x="16" y="1059" class="font card-body">Criteria</text>
-  <rect x="540" y="981" width="360" height="168" rx="12" fill="#F9ECEE" stroke="#7C3238" stroke-width="1.6" stroke-dasharray="6 4"/>
-  <rect x="824" y="995" width="62" height="20" rx="10" fill="#FFFFFF" stroke="#7C3238" stroke-width="1"/>
-  <text x="855.0" y="1009" text-anchor="middle" class="font badge" fill="#7C3238">FAIL</text>
-  <text x="556" y="1011" class="font card-title" fill="#4D1D21">T2.1 Cross-Encoder v1</text>
-  <text x="556" y="1039" class="font card-body">MRR@10 0.41 · Query/doc truncation bug</text>
-  <rect x="0" y="1242" width="360" height="176" rx="12" fill="#EDF2F7" stroke="#3B5B78" stroke-width="1.6"/>
-  <rect x="284" y="1256" width="62" height="20" rx="10" fill="#FFFFFF" stroke="#3B5B78" stroke-width="1"/>
-  <text x="315.0" y="1270" text-anchor="middle" class="font badge" fill="#3B5B78">PARTIAL</text>
-  <text x="16" y="1272" class="font card-title" fill="#1E3346">T2.3 Abstain Gate</text>
-  <text x="16" y="1300" class="font card-body">High-conf precision 84% · Tables still</text>
-  <text x="16" y="1320" class="font card-body">weak</text>
-  <rect x="0" y="1622" width="360" height="176" rx="12" fill="#EBF5F6" stroke="#2B6E73" stroke-width="1.6" stroke-dasharray="5 4"/>
-  <rect x="278" y="1636" width="68" height="20" rx="10" fill="#FFFFFF" stroke="#2B6E73" stroke-width="1"/>
-  <text x="312.0" y="1650" text-anchor="middle" class="font badge" fill="#2B6E73">PLANNED</text>
-  <text x="16" y="1652" class="font card-title" fill="#183D40">T3.1 Table-Aware Chunks</text>
-  <text x="16" y="1680" class="font card-body">Preserve markdown headers across long</text>
-  <text x="16" y="1700" class="font card-body">tables</text>
-  <rect x="540" y="1622" width="360" height="176" rx="12" fill="#EBF5F6" stroke="#2B6E73" stroke-width="1.6" stroke-dasharray="5 4"/>
-  <rect x="818" y="1636" width="68" height="20" rx="10" fill="#FFFFFF" stroke="#2B6E73" stroke-width="1"/>
-  <text x="852.0" y="1650" text-anchor="middle" class="font badge" fill="#2B6E73">PLANNED</text>
-  <text x="556" y="1652" class="font card-title" fill="#183D40">T3.2 INT8 ONNX Reranker</text>
-  <text x="556" y="1680" class="font card-body">Cut CPU p95 latency from 44 ms to &lt; 25 ms</text>
-  <rect x="1080" y="1622" width="360" height="176" rx="12" fill="#EBF5F6" stroke="#2B6E73" stroke-width="1.6" stroke-dasharray="5 4"/>
-  <rect x="1358" y="1636" width="68" height="20" rx="10" fill="#FFFFFF" stroke="#2B6E73" stroke-width="1"/>
-  <text x="1392.0" y="1650" text-anchor="middle" class="font badge" fill="#2B6E73">PLANNED</text>
-  <text x="1096" y="1652" class="font card-title" fill="#183D40">T3.3 Hard-Negative Mining</text>
-  <text x="1096" y="1680" class="font card-body">Mine near-miss API pairs to lift MRR@10 &gt;</text>
-  <text x="1096" y="1700" class="font card-body">0.80</text>
+  <rect x="0" y="328" width="380" height="170" rx="12" fill="#EFF4F8" stroke="#3B5B78" stroke-width="1.6"/>
+  <rect x="304" y="342" width="62" height="20" rx="10" fill="#FFFFFF" stroke="#3B5B78" stroke-width="1"/>
+  <text x="335.0" y="356" text-anchor="middle" class="font badge" fill="#3B5B78">PARTIAL</text>
+  <text x="16" y="358" class="font card-title" fill="#1B3147">◐ T1.1 Dense Bi-Encoder</text>
+  <text x="16" y="386" class="font card-body">MRR@10 0.58 · Fast (14 ms) but misses</text>
+  <text x="16" y="406" class="font card-body">exact</text>
+  <rect x="545" y="328" width="315" height="170" rx="12" fill="#FBF3F4" stroke="#9E474E" stroke-width="1.6" stroke-dasharray="6 4"/>
+  <rect x="784" y="342" width="62" height="20" rx="10" fill="#FFFFFF" stroke="#9E474E" stroke-width="1"/>
+  <text x="815.0" y="356" text-anchor="middle" class="font badge" fill="#9E474E">FAIL</text>
+  <text x="561" y="358" class="font card-title" fill="#592227">✕ T1.1 HyDE Expansion</text>
+  <text x="561" y="386" class="font card-body">p95 310 ms (5× budget) · Hallucinated</text>
+  <text x="561" y="406" class="font card-body">error</text>
+  <rect x="0" y="574" width="380" height="156" rx="12" fill="#ECF5F1" stroke="#2E5E4E" stroke-width="2"/>
+  <rect x="304" y="588" width="62" height="20" rx="10" fill="#FFFFFF" stroke="#2E5E4E" stroke-width="1"/>
+  <text x="335.0" y="602" text-anchor="middle" class="font badge" fill="#2E5E4E">PASS</text>
+  <text x="16" y="604" class="font card-title" fill="#143026">◆ T1.2 BM25 + Dense RRF</text>
+  <text x="16" y="632" class="font card-body">MRR@10 0.69 · Recall@20 0.92 (19 ms)</text>
+  <rect x="0" y="918" width="380" height="170" rx="12" fill="#ECF5F1" stroke="#2E5E4E" stroke-width="2"/>
+  <rect x="304" y="932" width="62" height="20" rx="10" fill="#FFFFFF" stroke="#2E5E4E" stroke-width="1"/>
+  <text x="335.0" y="946" text-anchor="middle" class="font badge" fill="#2E5E4E">PASS</text>
+  <text x="16" y="948" class="font card-title" fill="#143026">◆ T2.2 Cross-Encoder v2</text>
+  <text x="16" y="976" class="font card-body">MRR@10 0.76 · p95 44 ms · Clears Kill</text>
+  <text x="16" y="996" class="font card-body">Criteria</text>
+  <rect x="545" y="918" width="315" height="170" rx="12" fill="#FBF3F4" stroke="#9E474E" stroke-width="1.6" stroke-dasharray="6 4"/>
+  <rect x="784" y="932" width="62" height="20" rx="10" fill="#FFFFFF" stroke="#9E474E" stroke-width="1"/>
+  <text x="815.0" y="946" text-anchor="middle" class="font badge" fill="#9E474E">FAIL</text>
+  <text x="561" y="948" class="font card-title" fill="#592227">✕ T2.1 Cross-Encoder v1</text>
+  <text x="561" y="976" class="font card-body">MRR@10 0.41 · Query/doc truncation bug</text>
+  <rect x="0" y="1164" width="380" height="170" rx="12" fill="#EFF4F8" stroke="#3B5B78" stroke-width="1.6"/>
+  <rect x="304" y="1178" width="62" height="20" rx="10" fill="#FFFFFF" stroke="#3B5B78" stroke-width="1"/>
+  <text x="335.0" y="1192" text-anchor="middle" class="font badge" fill="#3B5B78">PARTIAL</text>
+  <text x="16" y="1194" class="font card-title" fill="#1B3147">◐ T2.3 Abstain Gate</text>
+  <text x="16" y="1222" class="font card-body">High-conf precision 84% · Tables still</text>
+  <text x="16" y="1242" class="font card-body">weak</text>
+  <rect x="0" y="1522" width="315" height="170" rx="12" fill="#F0F8F8" stroke="#2B6E73" stroke-width="1.6" stroke-dasharray="5 4"/>
+  <rect x="233" y="1536" width="68" height="20" rx="10" fill="#FFFFFF" stroke="#2B6E73" stroke-width="1"/>
+  <text x="267.0" y="1550" text-anchor="middle" class="font badge" fill="#2B6E73">PLANNED</text>
+  <text x="16" y="1552" class="font card-title" fill="#184144">◇ T3.1 Table-Aware Chunks</text>
+  <text x="16" y="1580" class="font card-body">Preserve markdown headers across long</text>
+  <text x="16" y="1600" class="font card-body">tables</text>
+  <rect x="545" y="1522" width="315" height="170" rx="12" fill="#F0F8F8" stroke="#2B6E73" stroke-width="1.6" stroke-dasharray="5 4"/>
+  <rect x="778" y="1536" width="68" height="20" rx="10" fill="#FFFFFF" stroke="#2B6E73" stroke-width="1"/>
+  <text x="812.0" y="1550" text-anchor="middle" class="font badge" fill="#2B6E73">PLANNED</text>
+  <text x="561" y="1552" class="font card-title" fill="#184144">◇ T3.2 INT8 ONNX Reranker</text>
+  <text x="561" y="1580" class="font card-body">Cut CPU p95 latency from 44 ms to &lt; 25 ms</text>
+  <rect x="1090" y="1522" width="315" height="170" rx="12" fill="#F0F8F8" stroke="#2B6E73" stroke-width="1.6" stroke-dasharray="5 4"/>
+  <rect x="1323" y="1536" width="68" height="20" rx="10" fill="#FFFFFF" stroke="#2B6E73" stroke-width="1"/>
+  <text x="1357.0" y="1550" text-anchor="middle" class="font badge" fill="#2B6E73">PLANNED</text>
+  <text x="1106" y="1552" class="font card-title" fill="#184144">◇ T3.3 Hard-Negative Mining</text>
+  <text x="1106" y="1580" class="font card-body">Mine near-miss API pairs to lift MRR@10 &gt;</text>
+  <text x="1106" y="1600" class="font card-body">0.80</text>
 </svg>
