@@ -215,8 +215,7 @@
       "toNode": "T3_1",
       "toSide": "top",
       "toEnd": "arrow",
-      "color": "#2B6E73",
-      "label": "planned"
+      "color": "#2B6E73"
     },
     {
       "id": "e09",
@@ -225,8 +224,7 @@
       "toNode": "T3_2",
       "toSide": "top",
       "toEnd": "arrow",
-      "color": "#2B6E73",
-      "label": "planned"
+      "color": "#2B6E73"
     },
     {
       "id": "e10",
@@ -235,8 +233,7 @@
       "toNode": "T3_3",
       "toSide": "top",
       "toEnd": "arrow",
-      "color": "#2B6E73",
-      "label": "planned"
+      "color": "#2B6E73"
     }
   ]
 }

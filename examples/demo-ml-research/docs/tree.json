@@ -111,8 +111,8 @@
     { "from": "T2_1", "to": "T2_2", "kind": "fix", "label": "fix" },
     { "from": "T1_2", "to": "T2_2", "kind": "main" },
     { "from": "T2_2", "to": "T2_3", "kind": "main" },
-    { "from": "T2_3", "to": "T3_1", "kind": "planned", "label": "planned" },
-    { "from": "T2_3", "to": "T3_2", "kind": "planned", "label": "planned" },
-    { "from": "T2_3", "to": "T3_3", "kind": "planned", "label": "planned" }
+    { "from": "T2_3", "to": "T3_1", "kind": "planned" },
+    { "from": "T2_3", "to": "T3_2", "kind": "planned" },
+    { "from": "T2_3", "to": "T3_3", "kind": "planned" }
   ]
 }

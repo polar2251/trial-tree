@@ -27,6 +27,7 @@ PALETTE: dict[str, dict[str, str]] = {
         "hex": "#5C6773",
         "fill": "#F4F6F8",
         "text": "#1E293B",
+        "muted": "#374151",
         "badge": "ROOT",
         "glyph": "◎",
         "dash": "",
@@ -35,6 +36,7 @@ PALETTE: dict[str, dict[str, str]] = {
         "hex": "#2E5E4E",
         "fill": "#ECF5F1",
         "text": "#143026",
+        "muted": "#22493B",
         "badge": "PASS",
         "glyph": "◆",
         "dash": "",
@@ -43,6 +45,7 @@ PALETTE: dict[str, dict[str, str]] = {
         "hex": "#3B5B78",
         "fill": "#EFF4F8",
         "text": "#1B3147",
+        "muted": "#2B4661",
         "badge": "PARTIAL",
         "glyph": "◐",
         "dash": "",
@@ -51,6 +54,7 @@ PALETTE: dict[str, dict[str, str]] = {
         "hex": "#9E474E",
         "fill": "#FBF3F4",
         "text": "#592227",
+        "muted": "#6E2E34",
         "badge": "FAIL",
         "glyph": "✕",
         "dash": "6 4",
@@ -59,6 +63,7 @@ PALETTE: dict[str, dict[str, str]] = {
         "hex": "#2B6E73",
         "fill": "#F0F8F8",
         "text": "#184144",
+        "muted": "#1F5155",
         "badge": "PLANNED",
         "glyph": "◇",
         "dash": "5 4",
@@ -171,31 +176,29 @@ def _display_width(text: str) -> float:
 
 
 def _wrap_text(text: str, max_units: float, max_lines: int = 3) -> list[str]:
-    """Wrap mixed Latin/CJK text to fit within max_units per line."""
+    """Wrap mixed Latin/CJK text to fit within max_units per line without dropping tail words."""
     words = text.split()
-    if not words:
+    if not words or max_lines <= 0:
         return []
     lines: list[str] = []
     cur = ""
     for word in words:
         candidate = f"{cur} {word}".strip()
-        if _display_width(candidate) <= max_units or not cur:
-            cur = candidate
+        if len(lines) < max_lines - 1:
+            if _display_width(candidate) <= max_units or not cur:
+                cur = candidate
+            else:
+                lines.append(cur)
+                cur = word
         else:
-            lines.append(cur)
-            cur = word
-            if len(lines) >= max_lines - 1:
-                break
+            cur = candidate
     if cur:
         lines.append(cur)
-    # Truncate final line if still over budget
-    if len(lines) > max_lines:
-        lines = lines[:max_lines]
     if lines and _display_width(lines[-1]) > max_units:
         trimmed = lines[-1]
         while trimmed and _display_width(trimmed + "…") > max_units:
             trimmed = trimmed[:-1]
-        lines[-1] = trimmed + "…"
+        lines[-1] = trimmed.rstrip() + "…"
     return lines
 
 
@@ -482,7 +485,7 @@ def cmd_init(args: argparse.Namespace) -> int:
             },
         ],
         "edges": [
-            {"from": "T0", "to": "T1_1", "kind": "planned", "label": "planned"}
+            {"from": "T0", "to": "T1_1", "kind": "planned"}
         ],
     }
 
@@ -899,12 +902,16 @@ def _bezier_path(
     return path, (mx, my)
 
 
-def _parse_card_text(text: str) -> tuple[str, list[str]]:
+def _parse_card_text(text: str) -> tuple[str, list[str], str]:
     raw_lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
     title = ""
     body: list[str] = []
+    footer = ""
     for ln in raw_lines:
         if ln.startswith("[[") and ln.endswith("]]"):
+            m = re.match(r"\[\[([^|\]]+)(?:\|([^\]]+))?\]\]", ln)
+            if m:
+                footer = f"↗ {m.group(1).replace('#', ' · ')}"
             continue
         if ln == "---":
             continue
@@ -917,7 +924,7 @@ def _parse_card_text(text: str) -> tuple[str, list[str]]:
         body.append(cleaned)
     if not title and body:
         title = body.pop(0)
-    return title, body
+    return title, body, footer
 
 
 def cmd_export_svg(args: argparse.Namespace) -> int:
@@ -950,7 +957,8 @@ def cmd_export_svg(args: argparse.Namespace) -> int:
         "      .font { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif; font-variant-numeric: tabular-nums; }",
         "      .group-label { font-size: 13px; font-weight: 700; fill: #4A5568; letter-spacing: 0.02em; }",
         "      .card-title { font-size: 14px; font-weight: 700; }",
-        "      .card-body { font-size: 12px; fill: #334155; }",
+        "      .card-body { font-size: 12.5px; }",
+        "      .card-footer { font-size: 10.5px; font-weight: 600; opacity: 0.72; }",
         "      .dash-title { font-size: 15px; font-weight: 700; fill: #18332A; }",
         "      .dash-body { font-size: 12px; fill: #2D3748; }",
         "      .badge { font-size: 10px; font-weight: 700; letter-spacing: 0.04em; }",
@@ -1040,7 +1048,7 @@ def cmd_export_svg(args: argparse.Namespace) -> int:
         col = n.get("color", "#3B5B78").upper()
         status = HEX_TO_STATUS.get(col, "partial")
         style = PALETTE[status]
-        title, body_lines = _parse_card_text(n.get("text", ""))
+        title, body_lines, footer = _parse_card_text(n.get("text", ""))
 
         if n["id"] == "dashboard":
             # Clean top banner without anti-pattern one-sided accent bar
@@ -1088,34 +1096,31 @@ def cmd_export_svg(args: argparse.Namespace) -> int:
             f'  <rect x="{x}" y="{y}" width="{w}" height="{h}" rx="12" '
             f'fill="{style["fill"]}" stroke="{style["hex"]}" stroke-width="{stroke_w}"{dash_attr}/>'
         )
-        # Status badge pill top-right
-        bw = 62 if status != "planned" else 68
-        bx = x + w - bw - 14
-        by = y + 14
-        svg.append(
-            f'  <rect x="{bx}" y="{by}" width="{bw}" height="20" rx="10" '
-            f'fill="#FFFFFF" stroke="{style["hex"]}" stroke-width="1"/>'
-        )
-        svg.append(
-            f'  <text x="{bx + bw / 2:.1f}" y="{by + 14}" text-anchor="middle" '
-            f'class="font badge" fill="{style["hex"]}">{style["badge"]}</text>'
-        )
-        # Title (wrapped safely to avoid colliding with badge)
-        title_trimmed = _wrap_text(title, max_units=29, max_lines=1)
+        # Full-width title (glyph + border + tint already provide 3-way encoding; no redundant badge pill)
+        title_units = max(28.0, (w - 36) / 7.8)
+        title_trimmed = _wrap_text(title, max_units=title_units, max_lines=1)
         t_str = html.escape(title_trimmed[0] if title_trimmed else title)
         svg.append(
-            f'  <text x="{x + 16}" y="{y + 30}" class="font card-title" fill="{style["text"]}">{t_str}</text>'
+            f'  <text x="{x + 18}" y="{y + 32}" class="font card-title" fill="{style["text"]}">{t_str}</text>'
         )
-        # Body lines
-        cy = y + 58
+        # Surface-tinted body lines (contrast >= 4.5:1)
+        body_units = max(34.0, (w - 36) / 6.9)
+        cy = y + 60
         for bl in body_lines[:2]:
-            for wrapped in _wrap_text(bl, max_units=42, max_lines=2):
-                if cy > y + h - 14:
+            for wrapped in _wrap_text(bl, max_units=body_units, max_lines=3):
+                if cy > y + h - 34:
                     break
                 svg.append(
-                    f'  <text x="{x + 16}" y="{cy}" class="font card-body">{html.escape(wrapped)}</text>'
+                    f'  <text x="{x + 18}" y="{cy}" class="font card-body" fill="{style["muted"]}">{html.escape(wrapped)}</text>'
                 )
-                cy += 20
+                cy += 21
+        # Subtle bottom link footer so SVG card height feels balanced
+        if footer:
+            foot_trim = _wrap_text(footer, max_units=body_units + 6, max_lines=1)
+            f_str = html.escape(foot_trim[0] if foot_trim else footer)
+            svg.append(
+                f'  <text x="{x + 18}" y="{y + h - 16}" class="font card-footer" fill="{style["muted"]}">{f_str}</text>'
+            )
 
     svg.append("</svg>\n")
     out_path = Path(args.output).resolve()

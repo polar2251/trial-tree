@@ -103,6 +103,14 @@ class TestTrialTree(unittest.TestCase):
             root = ET.fromstring(svg_out.read_text(encoding="utf-8"))
             self.assertTrue(root.tag.endswith("svg"))
 
+    def test_wrap_text_preserves_tail_words(self) -> None:
+        lines = trial_tree._wrap_text(
+            "Lock MRR@10 ≥ 0.72, p95 ≤ 60 ms, Recall@20 ≥ 0.90", 42, 3
+        )
+        joined = " ".join(lines)
+        self.assertIn("0.90", joined)
+        self.assertEqual(len(lines), 2)
+
 
 if __name__ == "__main__":
     unittest.main()
