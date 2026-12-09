@@ -20,22 +20,25 @@ class TestTrialTree(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             docs = Path(tmp) / "docs"
             self.assertEqual(
-                trial_tree.main(["init", str(docs), "--project", "TestProj", "--obsidian-config"]),
+                trial_tree.main(
+                    ["init", str(docs), "--project", "TestProj", "--canvas", "--obsidian-config"]
+                ),
                 0,
             )
             self.assertTrue((docs / "tree.json").exists())
+            self.assertTrue((docs / "TREE.svg").exists())
             self.assertTrue((docs / "TREE.canvas").exists())
             self.assertTrue((docs / "OVERVIEW.md").exists())
             self.assertTrue((docs / "TRIALS.md").exists())
             self.assertTrue((Path(tmp) / ".obsidian" / "app.json").exists())
 
-            self.assertEqual(trial_tree.main(["render", str(docs)]), 0)
+            self.assertEqual(trial_tree.main(["render", str(docs), "--canvas"]), 0)
             self.assertEqual(trial_tree.main(["validate", str(docs), "--strict"]), 0)
 
     def test_validate_catches_overlap_and_broken_wikilink(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             docs = Path(tmp) / "docs"
-            trial_tree.main(["init", str(docs), "--project", "BrokenProj"])
+            trial_tree.main(["init", str(docs), "--project", "BrokenProj", "--canvas"])
             canvas_path = docs / "TREE.canvas"
             canvas = json.loads(canvas_path.read_text(encoding="utf-8"))
             # Inject an overlapping card with a broken wikilink

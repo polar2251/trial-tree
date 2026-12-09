@@ -2,22 +2,24 @@
 name: trial-tree
 description: >-
   Creates and maintains a local-first, token-efficient research experiment
-  tracker (docs/TREE.canvas + docs/OVERVIEW.md + docs/TRIALS.md + docs/tree.json
-  with auto-archiving to docs/archive/T{N}.md). Uses a zero-dependency Python
-  layout engine for overlap-free Obsidian JSON Canvas trees, failure revisit
-  triggers, queued candidate branches, and SVG/Mermaid export. Use when the user
-  asks to create/update a trial tree, track research experiments, or
-  automatically whenever a project already contains docs/TRIALS.md and a
-  meaningful experiment, failure, or design pivot finishes.
+  tracker (docs/OVERVIEW.md embedding docs/TREE.svg + docs/TRIALS.md +
+  docs/tree.json with auto-archiving to docs/archive/T{N}.md and optional
+  Obsidian TREE.canvas). Uses a zero-dependency Python layout engine for
+  zoom-safe vector SVG trees, failure revisit triggers, queued candidate
+  branches, and Mermaid/Canvas export. Use when the user asks to create/update
+  a trial tree, track research experiments, or automatically whenever a project
+  already contains docs/TRIALS.md and a meaningful experiment, failure, or
+  design pivot finishes.
 ---
 
 # Trial Tree — Research Experiment Tracker
 
-Tracks research attempts, failures, discarded branches, and queued ideas across **local-first files** under `<project>/docs/` without visual clutter or agent context bloat.
+Tracks research attempts, failures, discarded branches, and queued ideas across **local-first files** under `<project>/docs/` without visual clutter, zoom-out text loss, or agent context bloat.
 
+- **Zoom-Safe Primary Visual**: `docs/OVERVIEW.md` embeds `![Trial Tree](TREE.svg)` (rendered by `trial_tree.py render`), so text stays crisp at every zoom level in Obsidian, GitHub, and VS Code (avoiding Obsidian Canvas zoom-out LOD text culling). Pass `--canvas` to also generate an optional interactive `docs/TREE.canvas`.
 - **Language Adaptation**: Keep section headings in clean English; write prose, takeaways, and labels in the **user's conversation language** (e.g., Korean 개조식 if conversing in Korean, concise technical English if conversing in English).
 - **Templates & Schema**: Read [references/templates.md](./references/templates.md) when initializing a new project.
-- **Deterministic Engine**: Run [scripts/trial_tree.py](./scripts/trial_tree.py) (Python 3.9+ stdlib only) instead of hand-calculating Canvas coordinates.
+- **Deterministic Engine**: Run [scripts/trial_tree.py](./scripts/trial-tree.py) (Python 3.9+ stdlib only) instead of hand-calculating diagram coordinates.
 
 ## 1. Activation & Hybrid Lifecycle
 - **Initialize**: When requested (or starting a multi-stage research project), run:
@@ -27,7 +29,7 @@ Tracks research attempts, failures, discarded branches, and queued ideas across 
 - **Auto-Update**: Once `<project>/docs/TRIALS.md` exists, automatically record every completed experiment, Kill-Test, failure, or pivot:
   1. Append a compact entry to `docs/TRIALS.md` (15–20 lines, 3-column mini metric table).
   2. Update `docs/tree.json` (add/promote node, branch failures to the right, keep unpicked candidates as `planned`).
-  3. Regenerate & validate `docs/TREE.canvas`:
+  3. Regenerate & validate `docs/TREE.svg` (and optional `TREE.canvas` if present):
      ```bash
      python <skill_dir>/scripts/trial_tree.py render <project>/docs
      python <skill_dir>/scripts/trial_tree.py validate <project>/docs

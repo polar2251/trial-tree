@@ -2,12 +2,12 @@
 """Zero-dependency CLI engine for Trial Tree research experiment tracking.
 
 Subcommands:
-  init            Scaffold docs/tree.json, TREE.canvas, OVERVIEW.md, TRIALS.md
-  render          Deterministically lay out TREE.canvas from tree.json (0 overlaps)
-  validate        Verify Canvas JSON, edges, AABB overlaps, wikilinks, line budgets
+  init            Scaffold docs/tree.json, TREE.svg, OVERVIEW.md, TRIALS.md (+ optional --canvas)
+  render          Deterministically render TREE.svg from tree.json (0 overlaps; + optional --canvas)
+  validate        Verify tree.json/TREE.svg/TREE.canvas, edges, overlaps, headings, line budgets
   archive         Archive a completed phase from TRIALS.md to docs/archive/<phase>.md
   export-mermaid  Export a clean Mermaid flowchart from tree.json
-  export-svg      Render TREE.canvas into a standalone publication-grade SVG
+  export-svg      Render tree.json (or TREE.canvas) to a custom standalone SVG path
 """
 
 from __future__ import annotations
@@ -494,10 +494,13 @@ def cmd_init(args: argparse.Namespace) -> int:
         _write_json(tree_json, spec)
 
     canvas = build_canvas(_read_json(tree_json))
-    _write_json(docs_dir / "TREE.canvas", canvas)
+    _write_svg(canvas, docs_dir / "TREE.svg")
+    if args.canvas:
+        _write_json(docs_dir / "TREE.canvas", canvas)
 
     overview_path = docs_dir / "OVERVIEW.md"
     if not overview_path.exists() or args.force:
+        canvas_link = " | **Canvas**: [[TREE.canvas|TREE.canvas]]" if args.canvas else ""
         overview_path.write_text(
             f"""---
 project: {project}
@@ -508,7 +511,7 @@ tags: [research, trial-tree, overview]
 
 # {project} Overview
 
-- **Trial Canvas**: [[TREE.canvas|Open TREE.canvas]] | **Trial Log**: [[TRIALS|TRIALS.md]]
+- **Trial Log**: [[TRIALS|TRIALS.md]]{canvas_link}
 
 ## 1. Research Overview
 1. **Problem**: State the core limitation of existing approaches.
@@ -519,9 +522,13 @@ tags: [research, trial-tree, overview]
 > [!tip] Active Frontier ({today})
 > - **Best Baseline**: T0 — scope and Kill Criteria locked.
 > - **Bottleneck**: Baseline not yet executed.
-> - **Next Branches**: [[TREE.canvas]] — T1.1.
+> - **Next Branches**: T1.1.
 
-## 3. Core Concepts
+## 3. Experiment Trial Tree
+
+![Trial Tree](TREE.svg)
+
+## 4. Core Concepts
 - Add 3–5 concise bullets describing the shared representation, setup, or evaluation protocol.
 
 > [!info]- Datasets & Benchmarks
@@ -617,17 +624,22 @@ def cmd_render(args: argparse.Namespace) -> int:
         return 1
     spec = _read_json(tree_json)
     canvas = build_canvas(spec)
-    out_path = docs_dir / "TREE.canvas"
-    _write_json(out_path, canvas)
+    svg_path = docs_dir / "TREE.svg"
+    vb_w, vb_h = _write_svg(canvas, svg_path)
     text_count = sum(1 for n in canvas["nodes"] if n.get("type") == "text")
-    print(
-        f"Rendered {out_path} ({len(canvas['nodes'])} nodes, {text_count} cards, {len(canvas['edges'])} edges)"
-    )
+    msg = f"Rendered {svg_path} ({vb_w}x{vb_h}, {text_count} cards, {len(canvas['edges'])} edges)"
+    if args.canvas or (docs_dir / "TREE.canvas").exists():
+        canvas_path = docs_dir / "TREE.canvas"
+        _write_json(canvas_path, canvas)
+        msg += f" + {canvas_path.name}"
+    print(msg)
     return 0
 
 
 def cmd_validate(args: argparse.Namespace) -> int:
     docs_dir = Path(args.docs_dir).resolve()
+    tree_json = docs_dir / "tree.json"
+    svg_path = docs_dir / "TREE.svg"
     canvas_path = docs_dir / "TREE.canvas"
     trials_path = docs_dir / "TRIALS.md"
     overview_path = docs_dir / "OVERVIEW.md"
@@ -635,15 +647,22 @@ def cmd_validate(args: argparse.Namespace) -> int:
     errors: list[str] = []
     warnings: list[str] = []
 
-    if not canvas_path.exists():
-        errors.append(f"Missing {canvas_path}")
-        canvas = {"nodes": [], "edges": []}
-    else:
+    canvas: dict[str, Any] = {"nodes": [], "edges": []}
+    if canvas_path.exists():
         try:
             canvas = _read_json(canvas_path)
         except json.JSONDecodeError as exc:
             errors.append(f"Invalid JSON in TREE.canvas: {exc}")
-            canvas = {"nodes": [], "edges": []}
+    elif tree_json.exists():
+        try:
+            canvas = build_canvas(_read_json(tree_json))
+        except json.JSONDecodeError as exc:
+            errors.append(f"Invalid JSON in tree.json: {exc}")
+    else:
+        errors.append(f"Missing {tree_json} and {canvas_path}")
+
+    if not svg_path.exists() and not canvas_path.exists():
+        errors.append(f"Missing {svg_path} (run `render`)")
 
     nodes = canvas.get("nodes", [])
     edges = canvas.get("edges", [])
@@ -927,18 +946,11 @@ def _parse_card_text(text: str) -> tuple[str, list[str], str]:
     return title, body, footer
 
 
-def cmd_export_svg(args: argparse.Namespace) -> int:
-    docs_dir = Path(args.docs_dir).resolve()
-    canvas_path = docs_dir / "TREE.canvas"
-    if not canvas_path.exists():
-        print(f"ERROR: {canvas_path} not found.", file=sys.stderr)
-        return 1
-    canvas = _read_json(canvas_path)
+def _write_svg(canvas: dict[str, Any], out_path: Path) -> tuple[int, int]:
     nodes = canvas.get("nodes", [])
     edges = canvas.get("edges", [])
     if not nodes:
-        print("ERROR: TREE.canvas has no nodes.", file=sys.stderr)
-        return 1
+        raise ValueError("Canvas has no nodes to render.")
 
     pad = 44
     min_x = min(n["x"] for n in nodes) - pad
@@ -1123,9 +1135,25 @@ def cmd_export_svg(args: argparse.Namespace) -> int:
             )
 
     svg.append("</svg>\n")
-    out_path = Path(args.output).resolve()
+    out_path = out_path.resolve()
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text("\n".join(svg), encoding="utf-8")
+    return vb_w, vb_h
+
+
+def cmd_export_svg(args: argparse.Namespace) -> int:
+    docs_dir = Path(args.docs_dir).resolve()
+    tree_json = docs_dir / "tree.json"
+    canvas_path = docs_dir / "TREE.canvas"
+    if tree_json.exists():
+        canvas = build_canvas(_read_json(tree_json))
+    elif canvas_path.exists():
+        canvas = _read_json(canvas_path)
+    else:
+        print(f"ERROR: Neither {tree_json} nor {canvas_path} found.", file=sys.stderr)
+        return 1
+    out_path = Path(args.output).resolve()
+    vb_w, vb_h = _write_svg(canvas, out_path)
     print(f"Exported SVG -> {out_path} ({vb_w}x{vb_h})")
     return 0
 
@@ -1133,19 +1161,21 @@ def cmd_export_svg(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="trial_tree",
-        description="Local-first research experiment tracker for Obsidian Canvas & Markdown.",
+        description="Local-first research experiment tracker (SVG + Markdown + optional Obsidian Canvas).",
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_init = sub.add_parser("init", help="Scaffold a new Trial Tree docs directory")
     p_init.add_argument("docs_dir", help="Target docs directory (e.g. ./docs)")
     p_init.add_argument("--project", required=True, help="Project display name")
-    p_init.add_argument("--obsidian-config", action="store_true", help="Write fast-indexing .obsidian/app.json")
+    p_init.add_argument("--canvas", action="store_true", help="Also generate optional Obsidian TREE.canvas")
+    p_init.add_argument("--obsidian-config", action="store_true", help="Write fast-indexing .obsidian/app.json + CSS snippet")
     p_init.add_argument("--force", action="store_true", help="Overwrite existing files")
     p_init.set_defaults(func=cmd_init)
 
-    p_render = sub.add_parser("render", help="Render TREE.canvas deterministically from tree.json")
+    p_render = sub.add_parser("render", help="Render TREE.svg (+ optional TREE.canvas) from tree.json")
     p_render.add_argument("docs_dir", help="Docs directory containing tree.json")
+    p_render.add_argument("--canvas", action="store_true", help="Also write optional Obsidian TREE.canvas")
     p_render.set_defaults(func=cmd_render)
 
     p_val = sub.add_parser("validate", help="Validate Canvas JSON, overlaps, wikilinks, and line budgets")

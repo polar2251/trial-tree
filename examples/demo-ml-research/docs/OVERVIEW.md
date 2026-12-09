@@ -20,7 +20,11 @@ tags: [research, trial-tree, overview, rag]
 > - **Bottleneck**: Long markdown tables (>4k tokens) still drop recall by 18%.
 > - **Next Branches**: [[TREE.canvas]] — T3.1 Table-Aware Chunking · T3.2 INT8 ONNX · T3.3 Hard-Negative Mining.
 
-## 3. Core Concepts
+## 3. Experiment Trial Tree
+
+![Trial Tree](TREE.svg)
+
+## 4. Core Concepts
 - **Two-Stage Retrieval**: Fast hybrid recall (BM25 + Dense RRF, top-40) followed by a compact Cross-Encoder reranker.
 - **Calibrated Abstain Gate**: When top-1 reranker probability < 0.70, abstain rather than returning a low-confidence hallucination.
 - **Strict Split Hygiene**: Hold out entire documentation repositories (Leave-One-Repo-Out) to prevent chunk-level leakage.

@@ -5,7 +5,7 @@
 <h1 align="center">Trial Tree</h1>
 
 <p align="center">
-  <strong>Local-first, visual experiment tree for AI coding agents &amp; Obsidian.</strong><br/>
+  <strong>Local-first, zoom-safe visual experiment tree for AI coding agents, Obsidian &amp; GitHub.</strong><br/>
   Track hypotheses, failures, revisit triggers, and queued branches without server setup or context bloat.
 </p>
 
@@ -40,7 +40,7 @@ Long-running research and ML iterations break down in two predictable ways: **fa
 
 ## Key Features
 
-- **Zero-Overlap Obsidian Canvas Engine (`scripts/trial_tree.py`)**: Agents edit a compact `docs/tree.json` instead of hand-calculating `(x, y)` coordinates. `render` deterministically places Track groups, a pinned left-hand Dashboard card, right-branching failures, and queued `planned` cards with guaranteed zero overlaps.
+- **Zoom-Safe Vector SVG Embedded in `OVERVIEW.md` (`scripts/trial_tree.py`)**: Agents edit a compact `docs/tree.json` and run `render` to produce `docs/TREE.svg` embedded right inside `OVERVIEW.md` (`![Trial Tree](TREE.svg)`). Unlike Obsidian Canvas (which hides card text when zoomed out), SVG text stays crisp at every zoom level in Obsidian, GitHub, and VS Code. Pass `--canvas` anytime for an optional interactive `TREE.canvas`.
 - **Failure Revisit Memory**: Every `FAIL` or `KILLED` run records both a **Failure Type** (`Bug / Setup` vs. `Hypothesis / Method`) and a 1-line **Revisit Trigger** so dead ends caused by bugs or small data stay recoverable.
 - **Token-Budgeted Auto-Archiving**: Agents read only `OVERVIEW.md` (≤ 100 lines) on session resume and tail-read `TRIALS.md`. When `TRIALS.md` exceeds 300 lines, `archive --phase T1` moves completed phases into `docs/archive/T1.md` and leaves a 3-line summary anchor.
 - **Dual-Mode Export (Obsidian + Pure Markdown + SVG)**: Open `TREE.canvas` interactively in Obsidian, export a clean Mermaid diagram for GitHub PRs (`export-mermaid`), or render a publication-ready vector SVG (`export-svg`).
@@ -76,13 +76,13 @@ Once `docs/TRIALS.md` exists, the skill activates automatically whenever a meani
 Zero third-party packages required (Python 3.9+ standard library only):
 
 ```bash
-# 1. Scaffold docs/tree.json, TREE.canvas, OVERVIEW.md, TRIALS.md (+ optional Obsidian fast-indexing config)
-python skills/trial-tree/scripts/trial_tree.py init ./docs --project "MyResearch" --obsidian-config
+# 1. Scaffold docs/tree.json, TREE.svg, OVERVIEW.md, TRIALS.md (add --canvas for optional Obsidian Canvas)
+python skills/trial-tree/scripts/trial_tree.py init ./docs --project "MyResearch"
 
-# 2. Deterministically render TREE.canvas from tree.json (0 overlaps, pinned Dashboard)
+# 2. Deterministically render TREE.svg (+ TREE.canvas with --canvas) from tree.json
 python skills/trial-tree/scripts/trial_tree.py render ./docs
 
-# 3. Validate JSON Canvas, edges, card overlaps, [[TRIALS#...]] wikilinks, and line budgets
+# 3. Validate tree.json / TREE.svg / TREE.canvas, overlaps, heading sync, and line budgets
 python skills/trial-tree/scripts/trial_tree.py validate ./docs --strict
 
 # 4. Archive a completed phase into docs/archive/T1.md
@@ -101,7 +101,8 @@ python skills/trial-tree/scripts/trial_tree.py export-mermaid ./docs -o ./TREE_M
 <your-project>/
 ├── .obsidian/app.json        # Optional fast-indexing config (ignores data/, outputs/, .venv/)
 └── docs/
-    ├── TREE.canvas           # Interactive Obsidian Canvas (auto-generated from tree.json)
+    ├── TREE.svg              # Zoom-safe vector tree embedded in OVERVIEW.md (auto-rendered from tree.json)
+    ├── TREE.canvas           # Optional interactive Obsidian Canvas (--canvas)
     ├── tree.json             # Compact single source of truth for nodes, tracks & edges
     ├── OVERVIEW.md           # ≤ 100 lines: 3-line summary, active status, folded datasets & glossary
     ├── TRIALS.md             # ≤ 300 lines: scan-friendly metric tables + [!warning] failure triggers
