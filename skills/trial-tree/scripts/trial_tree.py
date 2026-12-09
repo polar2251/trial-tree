@@ -80,19 +80,19 @@ EDGE_COLORS: dict[str, str] = {
 
 HEX_TO_STATUS: dict[str, str] = {v["hex"].upper(): k for k, v in PALETTE.items()}
 
-# Visual hierarchy sizing: Main spine cards are wider/prominent; side fail/planned cards recede
-CARD_MAIN_W = 380
-CARD_SIDE_W = 315
-CARD_MIN_H = 156
-COL_GAP = 165
+# Compact, high-legibility sizing (large font-to-box ratio so SVG stays sharp at 100% width)
+CARD_MAIN_W = 320
+CARD_SIDE_W = 285
+CARD_MIN_H = 148
+COL_GAP = 108
 COL_STEP = CARD_MAIN_W + COL_GAP
-ROW_GAP = 76
-GROUP_PAD_X = 36
-GROUP_PAD_TOP = 30
-GROUP_PAD_BOTTOM = 30
-GROUP_GAP = 128
-DASH_MIN_H = 175
-DASH_GAP = 64
+ROW_GAP = 54
+GROUP_PAD_X = 24
+GROUP_PAD_TOP = 24
+GROUP_PAD_BOTTOM = 22
+GROUP_GAP = 76
+DASH_MIN_H = 136
+DASH_GAP = 40
 GROUP_BORDER_HEX = "#CBD5E1"
 
 OBSIDIAN_CSS_SNIPPET = """/* Trial Tree — Design-Craft Obsidian Canvas Styling (Light & Dark) */
@@ -237,7 +237,8 @@ def _choose_edge_sides(
     if dy > sy:
         if dx == sx:
             return ("bottom", "top")
-        return ("right", "top") if dx > sx else ("left", "top")
+        # Right-side failed card returning to lower-left main spine: route bottom->right to avoid crossing horizontal labels
+        return ("right", "top") if dx > sx else ("bottom", "right")
     if dx == sx:
         return ("top", "bottom")
     return ("right", "bottom") if dx > sx else ("left", "bottom")
@@ -255,22 +256,22 @@ def _card_width_for(node: dict[str, Any]) -> int:
 
 
 def _estimate_card_height(title: str, summary: str, card_w: int) -> int:
-    """Estimate scrollbar-free Obsidian card height from wrapped Latin/CJK lines."""
+    """Estimate compact, scrollbar-free card height from wrapped Latin/CJK lines."""
     scale = card_w / float(CARD_MAIN_W)
-    title_units = max(24.0, 34.0 * scale)
-    sum_units = max(28.0, 40.0 * scale)
-    title_lines = max(1, len(_wrap_text(title, max_units=title_units, max_lines=3)))
-    summary_lines = max(1, len(_wrap_text(summary, max_units=sum_units, max_lines=5)))
-    est = 36 + title_lines * 26 + 8 + summary_lines * 24 + 32 + 20
+    title_units = max(22.0, 29.0 * scale)
+    sum_units = max(25.0, 33.0 * scale)
+    title_lines = max(1, len(_wrap_text(title, max_units=title_units, max_lines=2)))
+    summary_lines = max(1, len(_wrap_text(summary, max_units=sum_units, max_lines=4)))
+    est = 28 + title_lines * 25 + 6 + summary_lines * 22 + 28 + 14
     return max(CARD_MIN_H, est)
 
 
 def _estimate_banner_height(lines: list[str], banner_w: int) -> int:
-    max_units = max(54.0, (banner_w - 48) / 8.2)
+    max_units = max(52.0, (banner_w - 40) / 8.8)
     total = 0
     for ln in lines:
-        total += max(1, len(_wrap_text(ln, max_units=max_units, max_lines=3)))
-    return max(DASH_MIN_H, 108 + total * 24)
+        total += max(1, len(_wrap_text(ln, max_units=max_units, max_lines=2)))
+    return max(DASH_MIN_H, 68 + total * 23)
 
 
 def build_canvas(spec: dict[str, Any]) -> dict[str, Any]:
@@ -952,7 +953,7 @@ def _write_svg(canvas: dict[str, Any], out_path: Path) -> tuple[int, int]:
     if not nodes:
         raise ValueError("Canvas has no nodes to render.")
 
-    pad = 44
+    pad = 28
     min_x = min(n["x"] for n in nodes) - pad
     min_y = min(n["y"] for n in nodes) - pad
     max_x = max(n["x"] + n["width"] for n in nodes) + pad
@@ -967,14 +968,13 @@ def _write_svg(canvas: dict[str, Any], out_path: Path) -> tuple[int, int]:
         "  <defs>",
         "    <style>",
         "      .font { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif; font-variant-numeric: tabular-nums; }",
-        "      .group-label { font-size: 13px; font-weight: 700; fill: #4A5568; letter-spacing: 0.02em; }",
-        "      .card-title { font-size: 14px; font-weight: 700; }",
-        "      .card-body { font-size: 12.5px; }",
-        "      .card-footer { font-size: 10.5px; font-weight: 600; opacity: 0.72; }",
-        "      .dash-title { font-size: 15px; font-weight: 700; fill: #18332A; }",
-        "      .dash-body { font-size: 12px; fill: #2D3748; }",
-        "      .badge { font-size: 10px; font-weight: 700; letter-spacing: 0.04em; }",
-        "      .edge-lbl { font-size: 11px; font-weight: 600; }",
+        "      .group-label { font-size: 14.5px; font-weight: 700; fill: #334155; letter-spacing: 0.01em; }",
+        "      .card-title { font-size: 16.5px; font-weight: 700; }",
+        "      .card-body { font-size: 14px; }",
+        "      .dash-title { font-size: 17.5px; font-weight: 700; fill: #143026; }",
+        "      .dash-body { font-size: 13.5px; fill: #1E293B; }",
+        "      .badge { font-size: 11px; font-weight: 700; letter-spacing: 0.04em; }",
+        "      .edge-lbl { font-size: 12.5px; font-weight: 600; }",
         "    </style>",
     ]
     def _safe_hex(raw: Any, default: str = "#2E5E4E") -> str:
@@ -1108,31 +1108,24 @@ def _write_svg(canvas: dict[str, Any], out_path: Path) -> tuple[int, int]:
             f'  <rect x="{x}" y="{y}" width="{w}" height="{h}" rx="12" '
             f'fill="{style["fill"]}" stroke="{style["hex"]}" stroke-width="{stroke_w}"{dash_attr}/>'
         )
-        # Full-width title (glyph + border + tint already provide 3-way encoding; no redundant badge pill)
-        title_units = max(28.0, (w - 36) / 7.8)
+        # Full-width large title (glyph + border + tint provide 3-way encoding)
+        title_units = max(21.0, (w - 32) / 9.2)
         title_trimmed = _wrap_text(title, max_units=title_units, max_lines=1)
         t_str = html.escape(title_trimmed[0] if title_trimmed else title)
         svg.append(
-            f'  <text x="{x + 18}" y="{y + 32}" class="font card-title" fill="{style["text"]}">{t_str}</text>'
+            f'  <text x="{x + 16}" y="{y + 34}" class="font card-title" fill="{style["text"]}">{t_str}</text>'
         )
-        # Surface-tinted body lines (contrast >= 4.5:1)
-        body_units = max(34.0, (w - 36) / 6.9)
-        cy = y + 60
+        # Large, surface-tinted body lines filling the compact card cleanly
+        body_units = max(24.0, (w - 32) / 7.9)
+        cy = y + 64
         for bl in body_lines[:2]:
             for wrapped in _wrap_text(bl, max_units=body_units, max_lines=3):
-                if cy > y + h - 34:
+                if cy > y + h - 14:
                     break
                 svg.append(
-                    f'  <text x="{x + 18}" y="{cy}" class="font card-body" fill="{style["muted"]}">{html.escape(wrapped)}</text>'
+                    f'  <text x="{x + 16}" y="{cy}" class="font card-body" fill="{style["muted"]}">{html.escape(wrapped)}</text>'
                 )
-                cy += 21
-        # Subtle bottom link footer so SVG card height feels balanced
-        if footer:
-            foot_trim = _wrap_text(footer, max_units=body_units + 6, max_lines=1)
-            f_str = html.escape(foot_trim[0] if foot_trim else footer)
-            svg.append(
-                f'  <text x="{x + 18}" y="{y + h - 16}" class="font card-footer" fill="{style["muted"]}">{f_str}</text>'
-            )
+                cy += 23
 
     svg.append("</svg>\n")
     out_path = out_path.resolve()
