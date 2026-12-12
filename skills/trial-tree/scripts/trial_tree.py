@@ -1101,10 +1101,12 @@ def _write_svg(
         f'  <rect x="{min_x}" y="{min_y}" width="{vb_w}" height="{vb_h}" rx="18" fill="#FFFFFF"/>'
     )
 
-    # 1. Track Group Backgrounds (behind edges & cards)
+    # 1. Track Group Backgrounds (behind edges & cards) + collect obstacle rects for label placement
     group_pills_svg: list[str] = []
+    obstacles: list[tuple[float, float, float, float]] = []
     for n in nodes:
         if n.get("type") != "group":
+            obstacles.append((n["x"] - 6, n["y"] - 6, n["width"] + 12, n["height"] + 12))
             continue
         lbl = html.escape(n.get("label", ""))
         pill_w = max(120, int(_display_width(n.get("label", "")) * 8.6 + 32))
@@ -1119,6 +1121,30 @@ def _write_svg(
         group_pills_svg.append(
             f'  <text x="{n["x"] + 14}" y="{n["y"] - 14}" class="font group-label">{lbl}</text>'
         )
+        obstacles.append((n["x"] - 6, n["y"] - 38, pill_w + 12, 38))
+
+    def _resolve_label(mx: float, my: float, pw: float, ph: float, vertical: bool) -> tuple[float, float]:
+        def _free(cx: float, cy: float) -> bool:
+            lx, ty = cx - pw / 2.0, cy - ph / 2.0
+            for ox, oy, ow, oh in obstacles:
+                if lx < ox + ow and lx + pw > ox and ty < oy + oh and ty + ph > oy:
+                    return False
+            return True
+
+        offsets = [0, -28, 28, -56, 56, -84, 84]
+        for off in offsets:
+            cx, cy = (mx, my + off) if vertical else (mx + off, my)
+            if _free(cx, cy):
+                obstacles.append((cx - pw / 2.0 - 4, cy - ph / 2.0 - 4, pw + 8, ph + 8))
+                return cx, cy
+        # Fallback: try perpendicular nudge
+        for off in (-32, 32, -64, 64):
+            cx, cy = (mx + off, my) if vertical else (mx, my + off)
+            if _free(cx, cy):
+                obstacles.append((cx - pw / 2.0 - 4, cy - ph / 2.0 - 4, pw + 8, ph + 8))
+                return cx, cy
+        obstacles.append((mx - pw / 2.0 - 4, my - ph / 2.0 - 4, pw + 8, ph + 8))
+        return mx, my
 
     # 2. Edges (all paths first; collect edge label pills to paint above all paths)
     edge_pills_svg: list[str] = []
@@ -1132,9 +1158,6 @@ def _write_svg(
         x1, y1 = _anchor_point(src, s1)
         x2, y2 = _anchor_point(dst, s2)
         path_d, (mx, my) = _bezier_path(x1, y1, s1, x2, y2, s2)
-        # Cross-track vertical edge: place label in upper lane above the destination Track header pill
-        if s1 == "bottom" and s2 == "top" and abs(x1 - x2) < 1.0 and (y2 - y1) > 95:
-            my = y1 + (y2 - y1) * 0.26
         col = _safe_hex(e.get("color"))
         mid = f"arr_{col.lstrip('#')}"
         is_dashed = col in (
@@ -1151,6 +1174,8 @@ def _write_svg(
         if lbl:
             esc_lbl = html.escape(lbl)
             pill_w = max(52, int(_display_width(lbl) * 8.4 + 22))
+            is_vert = (s2 in ("top", "bottom") and s1 != s2)
+            mx, my = _resolve_label(mx, my, pill_w, 24, is_vert)
             edge_pills_svg.append(
                 f'  <rect x="{mx - pill_w / 2:.1f}" y="{my - 12:.1f}" width="{pill_w}" '
                 f'height="24" rx="12" fill="#FFFFFF" stroke="{col}" stroke-width="1.2"/>'
@@ -1533,6 +1558,10 @@ function renderTree() {{
 
   let body = `<g id="vp" transform="translate(${{state.tx}},${{state.ty}}) scale(${{state.zoom}})">`;
   let groupPills = '';
+  const obstacles = [];
+  for (const c of cards) {{
+    if (!c.track || !state.collapsed.has(c.track)) obstacles.push([c.x - 6, c.y - 6, c.width + 12, c.height + 12]);
+  }}
   for (const g of groups) {{
     const tid = g.id.replace(/^group_/, '');
     const isCol = state.collapsed.has(tid);
@@ -1545,6 +1574,7 @@ function renderTree() {{
     let cjkW = 0;
     for (const ch of g.label) cjkW += ch.charCodeAt(0) > 255 ? 15 : 8.5;
     const pw = Math.max(180, Math.ceil(cjkW + 46));
+    obstacles.push([g.x - 6, g.y - 38, pw + 12, 38]);
     groupPills += `<g class="grp-toggle" data-tid="${{tid}}" tabindex="0" role="button" aria-expanded="${{!isCol}}">`;
     groupPills += `<rect x="${{g.x}}" y="${{g.y - 32}}" width="${{pw}}" height="28" rx="8" fill="${{pFill}}" stroke="${{gStroke}}" stroke-width="1.3"/>`;
     groupPills += `<text x="${{g.x + 12}}" y="${{g.y - 13}}" font-size="14" font-weight="700" fill="${{pText}}">${{isCol ? '▸' : '▾'}} ${{esc(g.label)}}</text></g>`;
@@ -1552,6 +1582,26 @@ function renderTree() {{
       const cnt = cards.filter(c => c.track === tid).length;
       body += `<text x="${{g.x + 18}}" y="${{g.y + 26}}" font-size="12.5" fill="${{isDark ? '#94A3B8' : '#64748B'}}">${{cnt}} trials collapsed — click Track header to expand</text>`;
     }}
+  }}
+
+  function resolveLabel(mx, my, pw, ph, vert) {{
+    const free = (cx, cy) => {{
+      const lx = cx - pw / 2, ty = cy - ph / 2;
+      for (const [ox, oy, ow, oh] of obstacles) {{
+        if (lx < ox + ow && lx + pw > ox && ty < oy + oh && ty + ph > oy) return false;
+      }}
+      return true;
+    }};
+    for (const off of [0, -30, 30, -60, 60, -90, 90]) {{
+      const cx = vert ? mx : mx + off, cy = vert ? my + off : my;
+      if (free(cx, cy)) {{ obstacles.push([cx - pw/2 - 4, cy - ph/2 - 4, pw + 8, ph + 8]); return [cx, cy]; }}
+    }}
+    for (const off of [-34, 34, -68, 68]) {{
+      const cx = vert ? mx + off : mx, cy = vert ? my : my + off;
+      if (free(cx, cy)) {{ obstacles.push([cx - pw/2 - 4, cy - ph/2 - 4, pw + 8, ph + 8]); return [cx, cy]; }}
+    }}
+    obstacles.push([mx - pw/2 - 4, my - ph/2 - 4, pw + 8, ph + 8]);
+    return [mx, my];
   }}
 
   function orthoPath(x1, y1, s1, x2, y2, s2) {{
@@ -1593,9 +1643,6 @@ function renderTree() {{
     const [x1, y1] = anchor(s, s1);
     const [x2, y2] = anchor(d, s2);
     let [pathD, mx, my] = orthoPath(x1, y1, s1, x2, y2, s2);
-    if (s1 === 'bottom' && s2 === 'top' && Math.abs(x1 - x2) < 1 && (y2 - y1) > 95) {{
-      my = y1 + (y2 - y1) * 0.26;
-    }}
     const col = (e.color || '#2E5E4E').toUpperCase();
     const dashed = (col === '#9E474E' || col === '#2B6E73') ? 'stroke-dasharray="6 4"' : '';
     const sw = col === '#2E5E4E' ? 2.5 : 1.8;
@@ -1604,6 +1651,8 @@ function renderTree() {{
       let ew = 0;
       for (const ch of e.label) ew += ch.charCodeAt(0) > 255 ? 14 : 8;
       const pw = Math.max(54, Math.ceil(ew + 24));
+      const isVert = (s2 === 'top' || s2 === 'bottom') && s1 !== s2;
+      [mx, my] = resolveLabel(mx, my, pw, 26, isVert);
       edgePills += `<g class="edge-pill" opacity="${{dim}}"><rect x="${{mx-pw/2}}" y="${{my-13}}" width="${{pw}}" height="26" rx="13" fill="${{isDark ? '#1E293B' : '#FFFFFF'}}" stroke="${{col}}" stroke-width="1.3"/><text x="${{mx}}" y="${{my+4.5}}" text-anchor="middle" font-size="13" font-weight="700" fill="${{col}}">${{esc(e.label)}}</text></g>`;
     }}
   }}
