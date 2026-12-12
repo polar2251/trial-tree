@@ -945,22 +945,64 @@ def _anchor_point(node: dict[str, Any], side: str) -> tuple[float, float]:
 def _bezier_path(
     x1: float, y1: float, s1: str, x2: float, y2: float, s2: str
 ) -> tuple[str, tuple[float, float]]:
-    dist = max(45.0, min(110.0, ((x2 - x1) ** 2 + (y2 - y1) ** 2) ** 0.5 * 0.4))
-    deltas = {
-        "top": (0.0, -dist),
-        "bottom": (0.0, dist),
-        "left": (-dist, 0.0),
-        "right": (dist, 0.0),
-    }
-    dx1, dy1 = deltas.get(s1, (0.0, dist))
-    dx2, dy2 = deltas.get(s2, (0.0, -dist))
-    cx1, cy1 = x1 + dx1, y1 + dy1
-    cx2, cy2 = x2 + dx2, y2 + dy2
-    path = f"M {x1:.1f} {y1:.1f} C {cx1:.1f} {cy1:.1f}, {cx2:.1f} {cy2:.1f}, {x2:.1f} {y2:.1f}"
-    # Cubic Bezier midpoint at t=0.5
-    mx = 0.125 * (x1 + 3 * cx1 + 3 * cx2 + x2)
-    my = 0.125 * (y1 + 3 * cy1 + 3 * cy2 + y2)
-    return path, (mx, my)
+    """Build a crisp straight-segment + rounded-corner orthogonal connector path."""
+    dx = x2 - x1
+    dy = y2 - y1
+    sx = 1.0 if dx >= 0 else -1.0
+    sy = 1.0 if dy >= 0 else -1.0
+
+    # 1. Pure straight line when aligned
+    if abs(dx) < 1.0 or abs(dy) < 1.0:
+        return f"M {x1:.1f} {y1:.1f} L {x2:.1f} {y2:.1f}", ((x1 + x2) / 2.0, (y1 + y2) / 2.0)
+
+    # 2. Vertical -> Vertical (Z-route with two rounded 90-deg corners)
+    if s1 in ("top", "bottom") and s2 in ("top", "bottom"):
+        my = (y1 + y2) / 2.0
+        r = min(16.0, abs(dx) / 2.0, abs(dy) / 2.0)
+        path = (
+            f"M {x1:.1f} {y1:.1f} "
+            f"L {x1:.1f} {my - sy * r:.1f} "
+            f"Q {x1:.1f} {my:.1f} {x1 + sx * r:.1f} {my:.1f} "
+            f"L {x2 - sx * r:.1f} {my:.1f} "
+            f"Q {x2:.1f} {my:.1f} {x2:.1f} {my + sy * r:.1f} "
+            f"L {x2:.1f} {y2:.1f}"
+        )
+        return path, ((x1 + x2) / 2.0, my)
+
+    # 3. Horizontal -> Horizontal (Z-route with two rounded 90-deg corners)
+    if s1 in ("left", "right") and s2 in ("left", "right"):
+        mx = (x1 + x2) / 2.0
+        r = min(16.0, abs(dx) / 2.0, abs(dy) / 2.0)
+        path = (
+            f"M {x1:.1f} {y1:.1f} "
+            f"L {mx - sx * r:.1f} {y1:.1f} "
+            f"Q {mx:.1f} {y1:.1f} {mx:.1f} {y1 + sy * r:.1f} "
+            f"L {mx:.1f} {y2 - sy * r:.1f} "
+            f"Q {mx:.1f} {y2:.1f} {mx + sx * r:.1f} {y2:.1f} "
+            f"L {x2:.1f} {y2:.1f}"
+        )
+        return path, (mx, (y1 + y2) / 2.0)
+
+    # 4. Perpendicular L-route with one rounded 90-deg corner
+    r = min(16.0, abs(dx), abs(dy))
+    if s1 in ("left", "right") and s2 in ("top", "bottom"):
+        # Horizontal arm then vertical drop (corner at x2, y1)
+        path = (
+            f"M {x1:.1f} {y1:.1f} "
+            f"L {x2 - sx * r:.1f} {y1:.1f} "
+            f"Q {x2:.1f} {y1:.1f} {x2:.1f} {y1 + sy * r:.1f} "
+            f"L {x2:.1f} {y2:.1f}"
+        )
+        return path, ((x1 + x2) / 2.0, y1)
+
+    # Vertical stem then horizontal entry (corner at x1, y2)
+    path = (
+        f"M {x1:.1f} {y1:.1f} "
+        f"L {x1:.1f} {y2 - sy * r:.1f} "
+        f"Q {x1:.1f} {y2:.1f} {x1 + sx * r:.1f} {y2:.1f} "
+        f"L {x2:.1f} {y2:.1f}"
+    )
+    return path, ((x1 + x2) / 2.0, y2)
 
 
 def _parse_card_text(text: str) -> tuple[str, list[str]]:
@@ -1491,24 +1533,43 @@ function renderTree() {{
     }}
   }}
 
+  function orthoPath(x1, y1, s1, x2, y2, s2) {{
+    const dx = x2 - x1, dy = y2 - y1;
+    const sx = dx >= 0 ? 1 : -1, sy = dy >= 0 ? 1 : -1;
+    if (Math.abs(dx) < 1 || Math.abs(dy) < 1) {{
+      return [`M ${{x1}} ${{y1}} L ${{x2}} ${{y2}}`, (x1 + x2) / 2, (y1 + y2) / 2];
+    }}
+    const v1 = s1 === 'top' || s1 === 'bottom', v2 = s2 === 'top' || s2 === 'bottom';
+    if (v1 && v2) {{
+      const my = (y1 + y2) / 2, r = Math.min(16, Math.abs(dx) / 2, Math.abs(dy) / 2);
+      return [`M ${{x1}} ${{y1}} L ${{x1}} ${{my - sy*r}} Q ${{x1}} ${{my}} ${{x1 + sx*r}} ${{my}} L ${{x2 - sx*r}} ${{my}} Q ${{x2}} ${{my}} ${{x2}} ${{my + sy*r}} L ${{x2}} ${{y2}}`, (x1 + x2) / 2, my];
+    }}
+    if (!v1 && !v2) {{
+      const mx = (x1 + x2) / 2, r = Math.min(16, Math.abs(dx) / 2, Math.abs(dy) / 2);
+      return [`M ${{x1}} ${{y1}} L ${{mx - sx*r}} ${{y1}} Q ${{mx}} ${{y1}} ${{mx}} ${{y1 + sy*r}} L ${{mx}} ${{y2 - sy*r}} Q ${{mx}} ${{y2}} ${{mx + sx*r}} ${{y2}} L ${{x2}} ${{y2}}`, mx, (y1 + y2) / 2];
+    }}
+    const r = Math.min(16, Math.abs(dx), Math.abs(dy));
+    if (!v1 && v2) {{
+      return [`M ${{x1}} ${{y1}} L ${{x2 - sx*r}} ${{y1}} Q ${{x2}} ${{y1}} ${{x2}} ${{y1 + sy*r}} L ${{x2}} ${{y2}}`, (x1 + x2) / 2, y1];
+    }}
+    return [`M ${{x1}} ${{y1}} L ${{x1}} ${{y2 - sy*r}} Q ${{x1}} ${{y2}} ${{x1 + sx*r}} ${{y2}} L ${{x2}} ${{y2}}`, (x1 + x2) / 2, y2];
+  }}
+
   let edgePills = '';
   for (const e of DATA.edges) {{
     const s = map[e.fromNode], d = map[e.toNode];
     if (!s || !d) continue;
     if ((s.track && state.collapsed.has(s.track)) || (d.track && state.collapsed.has(d.track))) continue;
     const dim = (!matchesFilter(s) && !matchesFilter(d)) ? 0.18 : 1;
-    const [x1, y1] = anchor(s, e.fromSide || 'bottom');
-    const [x2, y2] = anchor(d, e.toSide || 'top');
-    const dist = Math.max(45, Math.min(110, Math.hypot(x2-x1, y2-y1) * 0.4));
-    const dm = {{ top:[0,-dist], bottom:[0,dist], left:[-dist,0], right:[dist,0] }};
-    const [dx1, dy1] = dm[e.fromSide || 'bottom'], [dx2, dy2] = dm[e.toSide || 'top'];
-    const cx1 = x1+dx1, cy1 = y1+dy1, cx2 = x2+dx2, cy2 = y2+dy2;
+    const s1 = e.fromSide || 'bottom', s2 = e.toSide || 'top';
+    const [x1, y1] = anchor(s, s1);
+    const [x2, y2] = anchor(d, s2);
+    const [pathD, mx, my] = orthoPath(x1, y1, s1, x2, y2, s2);
     const col = (e.color || '#2E5E4E').toUpperCase();
     const dashed = (col === '#9E474E' || col === '#2B6E73') ? 'stroke-dasharray="6 4"' : '';
     const sw = col === '#2E5E4E' ? 2.5 : 1.8;
-    body += `<path opacity="${{dim}}" d="M ${{x1}} ${{y1}} C ${{cx1}} ${{cy1}}, ${{cx2}} ${{cy2}}, ${{x2}} ${{y2}}" fill="none" stroke="${{col}}" stroke-width="${{sw}}" ${{dashed}} marker-end="url(#m_${{col.slice(1)}})"/>`;
+    body += `<path opacity="${{dim}}" d="${{pathD}}" fill="none" stroke="${{col}}" stroke-width="${{sw}}" ${{dashed}} marker-end="url(#m_${{col.slice(1)}})"/>`;
     if (e.label) {{
-      const mx = 0.125*(x1+3*cx1+3*cx2+x2), my = 0.125*(y1+3*cy1+3*cy2+y2);
       let ew = 0;
       for (const ch of e.label) ew += ch.charCodeAt(0) > 255 ? 14 : 8;
       const pw = Math.max(54, Math.ceil(ew + 24));
