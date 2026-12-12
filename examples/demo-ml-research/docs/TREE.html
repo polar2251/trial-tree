@@ -58,6 +58,8 @@
   .node-g:focus-visible rect.card-bg { stroke-width: 3.5px; }
   .grp-toggle { cursor: pointer; transform-box: fill-box; transform-origin: 0% 100%; transition: transform 140ms ease; }
   svg.zoom-overview .grp-toggle { transform: scale(1.42); }
+  .edge-pill { transform-box: fill-box; transform-origin: 50% 50%; transition: transform 140ms ease; }
+  svg.zoom-overview .edge-pill { transform: scale(1.38); }
   .card-wrap { display: flex; flex-direction: column; justify-content: flex-start; height: 100%; font-family: inherit; line-height: 1.45; overflow: hidden; }
   .card-t { font-size: 15.5px; font-weight: 700; margin-bottom: 5px; }
   .card-d { font-size: 13.5px; }
@@ -241,6 +243,7 @@ function renderTree() {
     }
   }
 
+  let edgePills = '';
   for (const e of DATA.edges) {
     const s = map[e.fromNode], d = map[e.toNode];
     if (!s || !d) continue;
@@ -258,8 +261,10 @@ function renderTree() {
     body += `<path opacity="${dim}" d="M ${x1} ${y1} C ${cx1} ${cy1}, ${cx2} ${cy2}, ${x2} ${y2}" fill="none" stroke="${col}" stroke-width="${sw}" ${dashed} marker-end="url(#m_${col.slice(1)})"/>`;
     if (e.label) {
       const mx = 0.125*(x1+3*cx1+3*cx2+x2), my = 0.125*(y1+3*cy1+3*cy2+y2);
-      const pw = Math.max(46, e.label.length * 9 + 18);
-      body += `<g opacity="${dim}"><rect x="${mx-pw/2}" y="${my-11}" width="${pw}" height="22" rx="11" fill="${isDark ? '#1E293B' : '#FFFFFF'}" stroke="${col}" stroke-width="1"/><text x="${mx}" y="${my+4}" text-anchor="middle" font-size="12" font-weight="600" fill="${col}">${esc(e.label)}</text></g>`;
+      let ew = 0;
+      for (const ch of e.label) ew += ch.charCodeAt(0) > 255 ? 14 : 8;
+      const pw = Math.max(54, Math.ceil(ew + 24));
+      edgePills += `<g class="edge-pill" opacity="${dim}"><rect x="${mx-pw/2}" y="${my-13}" width="${pw}" height="26" rx="13" fill="${isDark ? '#1E293B' : '#FFFFFF'}" stroke="${col}" stroke-width="1.3"/><text x="${mx}" y="${my+4.5}" text-anchor="middle" font-size="13" font-weight="700" fill="${col}">${esc(e.label)}</text></g>`;
     }
   }
 
@@ -277,7 +282,7 @@ function renderTree() {
     body += `<rect class="card-bg" x="${c.x}" y="${c.y}" width="${c.width}" height="${c.height}" rx="12" fill="${fill}" stroke="${pal.hex}" stroke-width="${sw}" ${dash}/>`;
     body += `<foreignObject x="${c.x + 14}" y="${c.y + 10}" width="${c.width - 28}" height="${c.height - 20}"><div xmlns="http://www.w3.org/1999/xhtml" class="card-wrap"><div class="card-t" style="color:${tCol}">${pal.glyph} ${esc(c.title)}</div><div class="card-d" style="color:${mCol}">${esc(c.summary)}</div></div></foreignObject></g>`;
   }
-  body += groupPills + '</g>';
+  body += edgePills + groupPills + '</g>';
   svg.innerHTML = defs + body;
 
   svg.querySelectorAll('.node-g').forEach(el => {
