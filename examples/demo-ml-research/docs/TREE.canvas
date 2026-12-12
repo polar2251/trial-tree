@@ -5,7 +5,7 @@
       "type": "group",
       "x": -24,
       "y": 216,
-      "width": 761,
+      "width": 785,
       "height": 388,
       "label": "Track 1 · Retrieval Baseline",
       "color": "#CBD5E1"
@@ -15,7 +15,7 @@
       "type": "group",
       "x": -24,
       "y": 672,
-      "width": 761,
+      "width": 785,
       "height": 388,
       "label": "Track 2 · Reranking & Calibration",
       "color": "#CBD5E1"
@@ -25,7 +25,7 @@
       "type": "group",
       "x": -24,
       "y": 1128,
-      "width": 1189,
+      "width": 1237,
       "height": 212,
       "label": "Track 3 · Queued Extensions",
       "color": "#CBD5E1"
@@ -35,7 +35,7 @@
       "type": "text",
       "x": -24,
       "y": -160,
-      "width": 1189,
+      "width": 1237,
       "height": 128,
       "color": "#2E5E4E",
       "text": "**Compact-RAG · Trial Tree Dashboard**    [[OVERVIEW|Overview & Glossary]] · [[TRIALS|Full Trial Log]]\n\n- **Best**: T2.2 Cross-Encoder v2 (MRR@10 0.76, p95 44 ms, Recall@20 0.92)\n- **Bottleneck**: Long markdown tables (>4k tokens) still drop recall by 18%\n- **Queued**: T3.1 Table-Aware Chunking · T3.2 INT8 ONNX · T3.3 Hard-Negatives\n\n◆ Pass  ·  ◐ Partial  ·  ✕ Fail/Killed  ·  ◇ Planned  ·  ◎ Root"
@@ -63,7 +63,7 @@
     {
       "id": "T1_X",
       "type": "text",
-      "x": 428,
+      "x": 452,
       "y": 238,
       "width": 285,
       "height": 148,
@@ -93,7 +93,7 @@
     {
       "id": "T2_1",
       "type": "text",
-      "x": 428,
+      "x": 452,
       "y": 694,
       "width": 285,
       "height": 148,
@@ -123,7 +123,7 @@
     {
       "id": "T3_2",
       "type": "text",
-      "x": 428,
+      "x": 452,
       "y": 1150,
       "width": 285,
       "height": 148,
@@ -133,7 +133,7 @@
     {
       "id": "T3_3",
       "type": "text",
-      "x": 856,
+      "x": 904,
       "y": 1150,
       "width": 285,
       "height": 170,

@@ -87,7 +87,7 @@ CARD_MAIN_W = 320
 CARD_SIDE_W = 285
 CARD_MIN_H_CANVAS = 148
 CARD_MIN_H_SVG = 104
-COL_GAP = 108
+COL_GAP = 132
 COL_STEP = CARD_MAIN_W + COL_GAP
 ROW_GAP = 50
 GROUP_PAD_X = 24
@@ -236,6 +236,9 @@ def _choose_edge_sides(
     sx, sy = src["x"], src["y"]
     dx, dy = dst["x"], dst["y"]
     if sy == dy:
+        # Non-adjacent columns on the same row (e.g. col 0 -> col 2): route via U-channel below cards
+        if abs(dx - sx) > COL_STEP + 10:
+            return ("bottom", "bottom")
         return ("right", "left") if dx >= sx else ("left", "right")
     if dy > sy:
         if dx == sx:
@@ -951,6 +954,22 @@ def _bezier_path(
     sx = 1.0 if dx >= 0 else -1.0
     sy = 1.0 if dy >= 0 else -1.0
 
+    # 0. Same-side U-channel (e.g. bottom -> bottom skipping an intermediate column)
+    if s1 == s2 and s1 in ("bottom", "top"):
+        drop = 26.0 if s1 == "bottom" else -26.0
+        by = (max(y1, y2) if s1 == "bottom" else min(y1, y2)) + drop
+        r = min(14.0, abs(dx) / 2.0, abs(drop) - 2.0)
+        vdir = 1.0 if drop > 0 else -1.0
+        path = (
+            f"M {x1:.1f} {y1:.1f} "
+            f"L {x1:.1f} {by - vdir * r:.1f} "
+            f"Q {x1:.1f} {by:.1f} {x1 + sx * r:.1f} {by:.1f} "
+            f"L {x2 - sx * r:.1f} {by:.1f} "
+            f"Q {x2:.1f} {by:.1f} {x2:.1f} {by - vdir * r:.1f} "
+            f"L {x2:.1f} {y2:.1f}"
+        )
+        return path, ((x1 + x2) / 2.0, by)
+
     # 1. Pure straight line when aligned
     if abs(dx) < 1.0 or abs(dy) < 1.0:
         return f"M {x1:.1f} {y1:.1f} L {x2:.1f} {y2:.1f}", ((x1 + x2) / 2.0, (y1 + y2) / 2.0)
@@ -986,14 +1005,14 @@ def _bezier_path(
     # 4. Perpendicular L-route with one rounded 90-deg corner
     r = min(16.0, abs(dx), abs(dy))
     if s1 in ("left", "right") and s2 in ("top", "bottom"):
-        # Horizontal arm then vertical drop (corner at x2, y1)
+        # Horizontal arm then vertical drop (corner at x2, y1); place label on vertical drop
         path = (
             f"M {x1:.1f} {y1:.1f} "
             f"L {x2 - sx * r:.1f} {y1:.1f} "
             f"Q {x2:.1f} {y1:.1f} {x2:.1f} {y1 + sy * r:.1f} "
             f"L {x2:.1f} {y2:.1f}"
         )
-        return path, ((x1 + x2) / 2.0, y1)
+        return path, (x2, (y1 + y2) / 2.0)
 
     # Vertical stem then horizontal entry (corner at x1, y2)
     path = (
@@ -1348,13 +1367,12 @@ def _write_html(
   .node-g:focus-visible rect.card-bg {{ stroke-width: 3.5px; }}
   .grp-toggle {{ cursor: pointer; transform-box: fill-box; transform-origin: 0% 100%; transition: transform 140ms ease; }}
   svg.zoom-overview .grp-toggle {{ transform: scale(1.42); }}
-  .edge-pill {{ transform-box: fill-box; transform-origin: 50% 50%; transition: transform 140ms ease; }}
-  svg.zoom-overview .edge-pill {{ transform: scale(1.38); }}
+  svg.zoom-overview .edge-pill {{ display: none; }}
   .card-wrap {{ display: flex; flex-direction: column; justify-content: flex-start; height: 100%; font-family: inherit; line-height: 1.45; overflow: hidden; }}
-  .card-t {{ font-size: 15.5px; font-weight: 700; margin-bottom: 5px; }}
-  .card-d {{ font-size: 13.5px; }}
+  .card-t {{ font-size: 15.5px; font-weight: 700; margin-bottom: 5px; word-break: keep-all; overflow-wrap: break-word; text-wrap: balance; }}
+  .card-d {{ font-size: 13.5px; word-break: keep-all; overflow-wrap: break-word; }}
   svg.zoom-overview .card-wrap {{ justify-content: center; }}
-  svg.zoom-overview .card-t {{ font-size: 23px; font-weight: 800; line-height: 1.24; margin-bottom: 0; }}
+  svg.zoom-overview .card-t {{ font-size: 20px; font-weight: 800; line-height: 1.28; margin-bottom: 0; }}
   svg.zoom-overview .card-d {{ display: none; }}
 </style>
 </head>
@@ -1536,6 +1554,13 @@ function renderTree() {{
   function orthoPath(x1, y1, s1, x2, y2, s2) {{
     const dx = x2 - x1, dy = y2 - y1;
     const sx = dx >= 0 ? 1 : -1, sy = dy >= 0 ? 1 : -1;
+    if (s1 === s2 && (s1 === 'bottom' || s1 === 'top')) {{
+      const drop = s1 === 'bottom' ? 26 : -26;
+      const by = (s1 === 'bottom' ? Math.max(y1, y2) : Math.min(y1, y2)) + drop;
+      const r = Math.min(14, Math.abs(dx) / 2, Math.abs(drop) - 2);
+      const vd = drop > 0 ? 1 : -1;
+      return [`M ${{x1}} ${{y1}} L ${{x1}} ${{by - vd*r}} Q ${{x1}} ${{by}} ${{x1 + sx*r}} ${{by}} L ${{x2 - sx*r}} ${{by}} Q ${{x2}} ${{by}} ${{x2}} ${{by - vd*r}} L ${{x2}} ${{y2}}`, (x1 + x2) / 2, by];
+    }}
     if (Math.abs(dx) < 1 || Math.abs(dy) < 1) {{
       return [`M ${{x1}} ${{y1}} L ${{x2}} ${{y2}}`, (x1 + x2) / 2, (y1 + y2) / 2];
     }}
@@ -1550,7 +1575,7 @@ function renderTree() {{
     }}
     const r = Math.min(16, Math.abs(dx), Math.abs(dy));
     if (!v1 && v2) {{
-      return [`M ${{x1}} ${{y1}} L ${{x2 - sx*r}} ${{y1}} Q ${{x2}} ${{y1}} ${{x2}} ${{y1 + sy*r}} L ${{x2}} ${{y2}}`, (x1 + x2) / 2, y1];
+      return [`M ${{x1}} ${{y1}} L ${{x2 - sx*r}} ${{y1}} Q ${{x2}} ${{y1}} ${{x2}} ${{y1 + sy*r}} L ${{x2}} ${{y2}}`, x2, (y1 + y2) / 2];
     }}
     return [`M ${{x1}} ${{y1}} L ${{x1}} ${{y2 - sy*r}} Q ${{x1}} ${{y2}} ${{x1 + sx*r}} ${{y2}} L ${{x2}} ${{y2}}`, (x1 + x2) / 2, y2];
   }}
