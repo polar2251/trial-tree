@@ -93,7 +93,7 @@ ROW_GAP = 50
 GROUP_PAD_X = 24
 GROUP_PAD_TOP = 22
 GROUP_PAD_BOTTOM = 20
-GROUP_GAP = 68
+GROUP_GAP = 96
 DASH_MIN_H = 128
 DASH_GAP = 32
 GROUP_BORDER_HEX = "#CBD5E1"
@@ -1132,6 +1132,9 @@ def _write_svg(
         x1, y1 = _anchor_point(src, s1)
         x2, y2 = _anchor_point(dst, s2)
         path_d, (mx, my) = _bezier_path(x1, y1, s1, x2, y2, s2)
+        # Cross-track vertical edge: place label in upper lane above the destination Track header pill
+        if s1 == "bottom" and s2 == "top" and abs(x1 - x2) < 1.0 and (y2 - y1) > 95:
+            my = y1 + (y2 - y1) * 0.26
         col = _safe_hex(e.get("color"))
         mid = f"arr_{col.lstrip('#')}"
         is_dashed = col in (
@@ -1589,7 +1592,10 @@ function renderTree() {{
     const s1 = e.fromSide || 'bottom', s2 = e.toSide || 'top';
     const [x1, y1] = anchor(s, s1);
     const [x2, y2] = anchor(d, s2);
-    const [pathD, mx, my] = orthoPath(x1, y1, s1, x2, y2, s2);
+    let [pathD, mx, my] = orthoPath(x1, y1, s1, x2, y2, s2);
+    if (s1 === 'bottom' && s2 === 'top' && Math.abs(x1 - x2) < 1 && (y2 - y1) > 95) {{
+      my = y1 + (y2 - y1) * 0.26;
+    }}
     const col = (e.color || '#2E5E4E').toUpperCase();
     const dashed = (col === '#9E474E' || col === '#2B6E73') ? 'stroke-dasharray="6 4"' : '';
     const sw = col === '#2E5E4E' ? 2.5 : 1.8;
