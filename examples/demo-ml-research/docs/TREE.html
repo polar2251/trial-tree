@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Compact-RAG · Trial Tree</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #F8FAFC; --surface: #FFFFFF; --surface-2: #F1F5F9;
+    --border: #CBD5E1; --text: #0F172A; --muted: #475569;
+    --accent: #2E5E4E; --accent-soft: #ECF5F1;
+    --warn-bg: #FBF3F4; --warn-border: #9E474E; --warn-text: #592227;
+    --shadow: 0 2px 10px rgba(15,23,42,0.06);
+  }
+  [data-theme="dark"] {
+    --bg: #0F172A; --surface: #1E293B; --surface-2: #0B1220;
+    --border: #334155; --text: #F1F5F9; --muted: #94A3B8;
+    --accent: #4CA385; --accent-soft: #132A22;
+    --warn-bg: #2B171A; --warn-border: #C46B72; --warn-text: #F6D5D8;
+    --shadow: 0 6px 20px rgba(0,0,0,0.4);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif; background: var(--bg); color: var(--text); font-variant-numeric: tabular-nums; overflow: hidden; }
+  .app { display: grid; grid-template-rows: 54px 1fr; height: 100vh; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 16px; background: var(--surface); border-bottom: 1px solid var(--border); z-index: 10; }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .brand h1 { font-size: 15px; font-weight: 700; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .brand span { font-size: 12px; color: var(--muted); }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .seg { display: inline-flex; background: var(--surface-2); padding: 3px; border-radius: 9px; border: 1px solid var(--border); }
+  button { font: inherit; font-size: 12.5px; font-weight: 600; color: var(--text); background: transparent; border: 1px solid transparent; border-radius: 7px; padding: 5px 10px; cursor: pointer; touch-action: manipulation; }
+  button:hover { background: var(--surface); }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .seg button[aria-pressed="true"] { background: var(--surface); border-color: var(--border); box-shadow: var(--shadow); color: var(--accent); }
+  .btn-outline { background: var(--surface); border-color: var(--border); }
+  .workspace { display: grid; grid-template-columns: 1fr 390px; height: calc(100vh - 54px); min-height: 0; }
+  @media (max-width: 920px) { .workspace { grid-template-columns: 1fr; } .drawer { position: fixed; right: 0; top: 54px; bottom: 0; width: min(390px, 92vw); z-index: 20; box-shadow: var(--shadow); } }
+  .stage { position: relative; overflow: hidden; cursor: grab; background: radial-gradient(circle at 1px 1px, var(--border) 1px, transparent 0); background-size: 24px 24px; }
+  .stage:active { cursor: grabbing; }
+  .stage svg { width: 100%; height: 100%; display: block; }
+  .drawer { background: var(--surface); border-left: 1px solid var(--border); overflow-y: auto; overscroll-behavior: contain; padding: 18px 20px; }
+  .drawer h2 { font-size: 16px; margin: 0 0 8px; line-height: 1.35; }
+  .drawer h3 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 18px 0 8px; }
+  .drawer p, .drawer li { font-size: 13.5px; line-height: 1.55; color: var(--text); }
+  .drawer ul { padding-left: 18px; margin: 6px 0; }
+  .pill { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 700; padding: 3px 10px; border-radius: 999px; border: 1px solid; margin-bottom: 10px; }
+  .kpi { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 11px 13px; margin-bottom: 10px; }
+  .kpi b { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin-bottom: 3px; }
+  .kpi span { font-size: 13px; line-height: 1.45; }
+  .warn { background: var(--warn-bg); border: 1px solid var(--warn-border); color: var(--warn-text); border-radius: 10px; padding: 11px 13px; margin: 12px 0; font-size: 13px; line-height: 1.5; }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 12.5px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+  th { font-weight: 700; color: var(--muted); background: var(--surface-2); }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
+  .hint { position: absolute; left: 14px; bottom: 12px; font-size: 12px; color: var(--muted); background: var(--surface); border: 1px solid var(--border); padding: 5px 10px; border-radius: 8px; pointer-events: none; }
+  .node-g { cursor: pointer; }
+  .node-g:focus-visible rect.card-bg { stroke-width: 3.5px; }
+  .grp-toggle { cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <h1 id="projTitle"></h1>
+      <span id="projUpdated"></span>
+    </div>
+    <div class="controls">
+      <div class="seg" role="group" aria-label="Filter trials">
+        <button data-filter="all" aria-pressed="true">All</button>
+        <button data-filter="main" aria-pressed="false">Main</button>
+        <button data-filter="fail" aria-pressed="false">Failures</button>
+        <button data-filter="planned" aria-pressed="false">Planned</button>
+      </div>
+      <div class="seg" role="group" aria-label="Zoom controls">
+        <button id="zoomOut" aria-label="Zoom out">−</button>
+        <button id="zoomFit" aria-label="Fit to view">Fit</button>
+        <button id="zoomIn" aria-label="Zoom in">+</button>
+      </div>
+      <button id="themeBtn" class="btn-outline" aria-label="Toggle theme">Theme</button>
+    </div>
+  </header>
+  <main class="workspace">
+    <section class="stage" id="stage" aria-label="Interactive Trial Tree Canvas">
+      <svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div class="hint">Scroll to zoom · Drag to pan · Click card for details · Click Track header to collapse</div>
+    </section>
+    <aside class="drawer" id="drawer" aria-live="polite"></aside>
+  </main>
+</div>
+<script>
+const DATA = {"project": "Compact-RAG", "updated": "2026-12-08", "dashboard": {"best": "T2.2 Cross-Encoder v2 (MRR@10 0.76, p95 44 ms, Recall@20 0.92)", "bottleneck": "Long markdown tables (>4k tokens) still drop recall by 18%", "next": "T3.1 Table-Aware Chunking · T3.2 INT8 ONNX · T3.3 Hard-Negatives"}, "palette": {"root": {"hex": "#5C6773", "fill": "#F4F6F8", "text": "#1E293B", "muted": "#374151", "badge": "ROOT", "glyph": "◎", "dash": ""}, "pass": {"hex": "#2E5E4E", "fill": "#ECF5F1", "text": "#143026", "muted": "#22493B", "badge": "PASS", "glyph": "◆", "dash": ""}, "partial": {"hex": "#3B5B78", "fill": "#EFF4F8", "text": "#1B3147", "muted": "#2B4661", "badge": "PARTIAL", "glyph": "◐", "dash": ""}, "fail": {"hex": "#9E474E", "fill": "#FBF3F4", "text": "#592227", "muted": "#6E2E34", "badge": "FAIL", "glyph": "✕", "dash": "6 4"}, "planned": {"hex": "#2B6E73", "fill": "#F0F8F8", "text": "#184144", "muted": "#1F5155", "badge": "PLANNED", "glyph": "◇", "dash": "5 4"}}, "nodes": [{"id": "group_G1", "type": "group", "x": -24, "y": 184, "width": 761, "height": 324, "label": "Track 1 · Retrieval Baseline", "color": "#CBD5E1"}, {"id": "group_G2", "type": "group", "x": -24, "y": 576, "width": 761, "height": 324, "label": "Track 2 · Reranking & Calibration", "color": "#CBD5E1"}, {"id": "group_G3", "type": "group", "x": -24, "y": 968, "width": 1189, "height": 182, "label": "Track 3 · Queued Extensions", "color": "#CBD5E1"}, {"id": "T0", "type": "text", "x": 0, "y": 0, "width": 320, "height": 116, "color": "#5C6773", "text": "**◎ T0 Scope & Kill Criteria**\nLock MRR@10 ≥ 0.72, p95 ≤ 60 ms, Recall@20 ≥ 0.90\n\n[[TRIALS#T0 Scope & Kill Criteria|→ log]]", "status": "root", "track": null, "title": "T0 Scope & Kill Criteria", "summary": "Lock MRR@10 ≥ 0.72, p95 ≤ 60 ms, Recall@20 ≥ 0.90", "glyph": "◎", "badge": "ROOT", "log_heading": "T0 Scope & Kill Criteria", "log_md": "- **Verdict**: PASS | **Files**: [[OVERVIEW|OVERVIEW.md]]\n- **Change**: Locked Leave-One-Repo-Out (LORO) split and quantitative Kill Criteria before model selection.\n- **Takeaway**: Eliminates chunk-overlap leakage across train and test splits.\n\n---"}, {"id": "T1_1", "type": "text", "x": 0, "y": 206, "width": 320, "height": 116, "color": "#3B5B78", "text": "**◐ T1.1 Dense Bi-Encoder**\nMRR@10 0.58 · Fast (14 ms) but misses exact IDs\n\n[[TRIALS#T1.1 Dense Bi-Encoder|→ log]]", "status": "partial", "track": "G1", "title": "T1.1 Dense Bi-Encoder", "summary": "MRR@10 0.58 · Fast (14 ms) but misses exact IDs", "glyph": "◐", "badge": "PARTIAL", "log_heading": "T1.1 Dense Bi-Encoder", "log_md": "- **Verdict**: PARTIAL (Bi-Encoder) / KILLED (HyDE) | **Files**: `scripts/eval_retrieval.py`\n- **Change**: Benchmarked 384-d bi-encoder alone and with LLM HyDE query expansion.\n\n| Variant | MRR@10 | Recall@20 | p95 Latency |\n|---|---:|---:|---:|\n| Dense Bi-Encoder | 0.58 | 0.81 | **14 ms** |\n| Dense + HyDE | 0.61 | 0.83 | 310 ms (5× over budget) |\n\n- **Takeaway**: Pure dense retrieval misses exact error codes and CLI flags; HyDE violates latency budget.\n\n> [!warning] Failure Analysis & Revisit Trigger (HyDE)\n> - **Failure Type**: Hypothesis / Method — LLM expansion adds 296 ms and hallucinates non-existent error codes.\n> - **Revisit Trigger**: Revisit only for offline batch indexing where latency > 300 ms is acceptable."}, {"id": "T1_X", "type": "text", "x": 428, "y": 206, "width": 285, "height": 116, "color": "#9E474E", "text": "**✕ T1.1 HyDE Expansion**\np95 310 ms (5× budget) · Hallucinated error codes\n\n[[TRIALS#T1.1 Dense Bi-Encoder|→ log]]", "status": "fail", "track": "G1", "title": "T1.1 HyDE Expansion", "summary": "p95 310 ms (5× budget) · Hallucinated error codes", "glyph": "✕", "badge": "FAIL", "log_heading": "T1.1 Dense Bi-Encoder", "log_md": "- **Verdict**: PARTIAL (Bi-Encoder) / KILLED (HyDE) | **Files**: `scripts/eval_retrieval.py`\n- **Change**: Benchmarked 384-d bi-encoder alone and with LLM HyDE query expansion.\n\n| Variant | MRR@10 | Recall@20 | p95 Latency |\n|---|---:|---:|---:|\n| Dense Bi-Encoder | 0.58 | 0.81 | **14 ms** |\n| Dense + HyDE | 0.61 | 0.83 | 310 ms (5× over budget) |\n\n- **Takeaway**: Pure dense retrieval misses exact error codes and CLI flags; HyDE violates latency budget.\n\n> [!warning] Failure Analysis & Revisit Trigger (HyDE)\n> - **Failure Type**: Hypothesis / Method — LLM expansion adds 296 ms and hallucinates non-existent error codes.\n> - **Revisit Trigger**: Revisit only for offline batch indexing where latency > 300 ms is acceptable."}, {"id": "T1_2", "type": "text", "x": 0, "y": 372, "width": 320, "height": 116, "color": "#2E5E4E", "text": "**◆ T1.2 BM25 + Dense RRF**\nMRR@10 0.69 · Recall@20 0.92 (19 ms)\n\n[[TRIALS#T1.2 BM25 + Dense RRF|→ log]]", "status": "pass", "track": "G1", "title": "T1.2 BM25 + Dense RRF", "summary": "MRR@10 0.69 · Recall@20 0.92 (19 ms)", "glyph": "◆", "badge": "PASS", "log_heading": "T1.2 BM25 + Dense RRF", "log_md": "- **Verdict**: PASS | **Files**: `scripts/eval_hybrid_rrf.py`\n- **Change**: Fused BM25 lexical scores with Dense Bi-Encoder via RRF (k=60).\n\n| Split | MRR@10 | Recall@20 | p95 Latency |\n|---|---:|---:|---:|\n| TechDocs-Bench | **0.69** (+0.11) | **0.92** (+0.11) | 19 ms |\n\n- **Takeaway**: Clears Recall@20 ≥ 0.90 with 41 ms headroom left for a second-stage reranker.\n\n---"}, {"id": "T2_2", "type": "text", "x": 0, "y": 598, "width": 320, "height": 116, "color": "#2E5E4E", "text": "**◆ T2.2 Cross-Encoder v2**\nMRR@10 0.76 · p95 44 ms · Clears Kill Criteria\n\n[[TRIALS#T2.2 Cross-Encoder v2|→ log]]", "status": "pass", "track": "G2", "title": "T2.2 Cross-Encoder v2", "summary": "MRR@10 0.76 · p95 44 ms · Clears Kill Criteria", "glyph": "◆", "badge": "PASS", "log_heading": "T2.2 Cross-Encoder v2", "log_md": "- **Verdict**: PASS | **Files**: `scripts/eval_reranker_v2.py`\n- **Change**: Fixed tokenizer truncation (`only_second`) and batched top-40 scoring on fp16.\n\n| Split | MRR@10 | Recall@20 | p95 Latency |\n|---|---:|---:|---:|\n| TechDocs-Bench | **0.76** (+0.07) | **0.92** | **44 ms** |\n\n- **Takeaway**: Clears all three Kill Criteria with 16 ms latency margin."}, {"id": "T2_1", "type": "text", "x": 428, "y": 598, "width": 285, "height": 116, "color": "#9E474E", "text": "**✕ T2.1 Cross-Encoder v1**\nMRR@10 0.41 · Query/doc truncation bug\n\n[[TRIALS#T2.1 Cross-Encoder v1|→ log]]", "status": "fail", "track": "G2", "title": "T2.1 Cross-Encoder v1", "summary": "MRR@10 0.41 · Query/doc truncation bug", "glyph": "✕", "badge": "FAIL", "log_heading": "T2.1 Cross-Encoder v1", "log_md": "- **Verdict**: FAIL | **Files**: `scripts/eval_reranker_v1.py`\n- **Change**: Added 22M-param Cross-Encoder over top-40 RRF candidates.\n\n| Split | MRR@10 | p95 Latency | vs T1.2 |\n|---|---:|---:|---|\n| TechDocs-Bench | 0.41 | 43 ms | -0.28 regression |\n\n- **Takeaway**: Immediate failure; inspection revealed `truncation=\"only_first\"` silently clipped the query instead of the passage.\n\n> [!warning] Failure Analysis & Revisit Trigger\n> - **Failure Type**: Bug / Setup — tokenizer truncated queries to 32 tokens when passages exceeded 512 tokens.\n> - **Revisit Trigger**: Fix truncation to `only_second` and rerun immediately (resolved in T2.2)."}, {"id": "T2_3", "type": "text", "x": 0, "y": 764, "width": 320, "height": 116, "color": "#3B5B78", "text": "**◐ T2.3 Abstain Gate**\nHigh-conf precision 84% · Tables still weak\n\n[[TRIALS#T2.3 Confidence Abstain Gate|→ log]]", "status": "partial", "track": "G2", "title": "T2.3 Abstain Gate", "summary": "High-conf precision 84% · Tables still weak", "glyph": "◐", "badge": "PARTIAL", "log_heading": "T2.3 Confidence Abstain Gate", "log_md": "- **Verdict**: PARTIAL | **Files**: `scripts/eval_abstain_gate.py`\n- **Change**: Temperature-scaled Cross-Encoder logits and abstained when top-1 probability < 0.70.\n\n| Subset | Precision@1 | Coverage | ECE |\n|---|---:|---:|---:|\n| Overall | 0.76 | 100% | 0.041 |\n| Conf ≥ 0.70 | **0.84** (+8 pp) | 72% | **0.024** |\n| TableQA-Long | 0.58 | 64% | 0.089 |\n\n- **Takeaway**: Abstention lifts precision to 84%, but long markdown tables still degrade recall by 18%.\n\n---"}, {"id": "T3_1", "type": "text", "x": 0, "y": 990, "width": 285, "height": 116, "color": "#2B6E73", "text": "**◇ T3.1 Table-Aware Chunks**\nPreserve markdown headers across long tables\n\n[[TRIALS#Planned|→ planned]]", "status": "planned", "track": "G3", "title": "T3.1 Table-Aware Chunks", "summary": "Preserve markdown headers across long tables", "glyph": "◇", "badge": "PLANNED", "log_heading": "Planned", "log_md": "- **T3.1 Table-Aware Chunking**: Preserve markdown table headers across chunk boundaries to recover TableQA-Long recall.\n- **T3.2 INT8 ONNX Reranker**: Quantize T2.2 Cross-Encoder to cut CPU p95 latency from 44 ms to < 25 ms.\n- **T3.3 Hard-Negative Mining**: Mine near-miss API identifier pairs to push TechDocs-Bench MRR@10 above 0.80."}, {"id": "T3_2", "type": "text", "x": 428, "y": 990, "width": 285, "height": 116, "color": "#2B6E73", "text": "**◇ T3.2 INT8 ONNX Reranker**\nCut CPU p95 latency from 44 ms to < 25 ms\n\n[[TRIALS#Planned|→ planned]]", "status": "planned", "track": "G3", "title": "T3.2 INT8 ONNX Reranker", "summary": "Cut CPU p95 latency from 44 ms to < 25 ms", "glyph": "◇", "badge": "PLANNED", "log_heading": "Planned", "log_md": "- **T3.1 Table-Aware Chunking**: Preserve markdown table headers across chunk boundaries to recover TableQA-Long recall.\n- **T3.2 INT8 ONNX Reranker**: Quantize T2.2 Cross-Encoder to cut CPU p95 latency from 44 ms to < 25 ms.\n- **T3.3 Hard-Negative Mining**: Mine near-miss API identifier pairs to push TechDocs-Bench MRR@10 above 0.80."}, {"id": "T3_3", "type": "text", "x": 856, "y": 990, "width": 285, "height": 140, "color": "#2B6E73", "text": "**◇ T3.3 Hard-Negative Mining**\nMine near-miss API pairs to lift MRR@10 > 0.80\n\n[[TRIALS#Planned|→ planned]]", "status": "planned", "track": "G3", "title": "T3.3 Hard-Negative Mining", "summary": "Mine near-miss API pairs to lift MRR@10 > 0.80", "glyph": "◇", "badge": "PLANNED", "log_heading": "Planned", "log_md": "- **T3.1 Table-Aware Chunking**: Preserve markdown table headers across chunk boundaries to recover TableQA-Long recall.\n- **T3.2 INT8 ONNX Reranker**: Quantize T2.2 Cross-Encoder to cut CPU p95 latency from 44 ms to < 25 ms.\n- **T3.3 Hard-Negative Mining**: Mine near-miss API identifier pairs to push TechDocs-Bench MRR@10 above 0.80."}], "edges": [{"id": "e01", "fromNode": "T0", "fromSide": "bottom", "toNode": "T1_1", "toSide": "top", "toEnd": "arrow", "color": "#2E5E4E"}, {"id": "e02", "fromNode": "T1_1", "fromSide": "right", "toNode": "T1_X", "toSide": "left", "toEnd": "arrow", "color": "#9E474E", "label": "killed"}, {"id": "e03", "fromNode": "T1_1", "fromSide": "bottom", "toNode": "T1_2", "toSide": "top", "toEnd": "arrow", "color": "#2E5E4E"}, {"id": "e04", "fromNode": "T1_2", "fromSide": "right", "toNode": "T2_1", "toSide": "top", "toEnd": "arrow", "color": "#9E474E", "label": "bug"}, {"id": "e05", "fromNode": "T2_1", "fromSide": "left", "toNode": "T2_2", "toSide": "right", "toEnd": "arrow", "color": "#3B5B78", "label": "fix"}, {"id": "e06", "fromNode": "T1_2", "fromSide": "bottom", "toNode": "T2_2", "toSide": "top", "toEnd": "arrow", "color": "#2E5E4E"}, {"id": "e07", "fromNode": "T2_2", "fromSide": "bottom", "toNode": "T2_3", "toSide": "top", "toEnd": "arrow", "color": "#2E5E4E"}, {"id": "e08", "fromNode": "T2_3", "fromSide": "bottom", "toNode": "T3_1", "toSide": "top", "toEnd": "arrow", "color": "#2B6E73"}, {"id": "e09", "fromNode": "T2_3", "fromSide": "right", "toNode": "T3_2", "toSide": "top", "toEnd": "arrow", "color": "#2B6E73"}, {"id": "e10", "fromNode": "T2_3", "fromSide": "right", "toNode": "T3_3", "toSide": "top", "toEnd": "arrow", "color": "#2B6E73"}]};
+const state = { filter: 'all', selected: null, collapsed: new Set(), zoom: 1, tx: 0, ty: 0 };
+const svg = document.getElementById('svg');
+const stage = document.getElementById('stage');
+const drawer = document.getElementById('drawer');
+document.getElementById('projTitle').textContent = DATA.project + ' · Trial Tree';
+document.getElementById('projUpdated').textContent = DATA.updated || '';
+
+function esc(s) {
+  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function renderMd(md) {
+  if (!md) return '<p style="color:var(--muted)">No detailed log entry found for this node.</p>';
+  const lines = md.split(/\r?\n/);
+  let out = [], inList = false, inTable = false, inWarn = false, warnBuf = [];
+  const flushList = () => { if (inList) { out.push('</ul>'); inList = false; } };
+  const flushTable = () => { if (inTable) { out.push('</tbody></table>'); inTable = false; } };
+  const flushWarn = () => { if (inWarn) { out.push('<div class="warn">' + warnBuf.join('<br>') + '</div>'); warnBuf = []; inWarn = false; } };
+  const inline = (s) => esc(s)
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\[\[([^|\]]+)\|([^\]]+)\]\]/g, '$2')
+    .replace(/\[\[([^\]]+)\]\]/g, '$1')
+    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<code>$1</code>');
+
+  for (let i = 0; i < lines.length; i++) {
+    const ln = lines[i].trim();
+    if (!ln || ln === '---') { flushList(); flushTable(); flushWarn(); continue; }
+    if (ln.startsWith('>')) {
+      flushList(); flushTable();
+      const inner = ln.replace(/^>\s*/, '');
+      if (inner.startsWith('[!')) { inWarn = true; warnBuf.push('<strong>' + esc(inner.replace(/^\[![^\]]+\]\s*/, '')) + '</strong>'); }
+      else { inWarn = true; warnBuf.push(inline(inner.replace(/^-\s*/, '• '))); }
+      continue;
+    }
+    flushWarn();
+    if (ln.startsWith('|')) {
+      flushList();
+      if (/^\|[\s:|-]+\|$/.test(ln)) continue;
+      const cells = ln.slice(1, -1).split('|').map(c => c.trim());
+      if (!inTable) {
+        inTable = true;
+        out.push('<table><thead><tr>' + cells.map(c => '<th>' + inline(c) + '</th>').join('') + '</tr></thead><tbody>');
+      } else {
+        out.push('<tr>' + cells.map(c => '<td>' + inline(c) + '</td>').join('') + '</tr>');
+      }
+      continue;
+    }
+    flushTable();
+    if (ln.startsWith('- ')) {
+      if (!inList) { out.push('<ul>'); inList = true; }
+      out.push('<li>' + inline(ln.slice(2)) + '</li>');
+    } else {
+      flushList();
+      out.push('<p>' + inline(ln) + '</p>');
+    }
+  }
+  flushList(); flushTable(); flushWarn();
+  return out.join('');
+}
+
+function renderDrawer() {
+  const d = DATA.dashboard || {};
+  if (!state.selected) {
+    drawer.innerHTML = `
+      <h2>${esc(DATA.project)} Dashboard</h2>
+      <div class="kpi"><b>Best Baseline</b><span>${esc(d.best || 'TBD')}</span></div>
+      <div class="kpi"><b>Current Bottleneck</b><span>${esc(d.bottleneck || 'None')}</span></div>
+      <div class="kpi"><b>Queued Branches</b><span>${esc(d.next || 'None')}</span></div>
+      <h3>Legend (Dual Encoded)</h3>
+      <p>◆ Pass · ◐ Partial · ✕ Fail/Killed · ◇ Planned · ◎ Root</p>
+      <p style="color:var(--muted);font-size:12.5px">Select any node on the canvas to inspect its metrics, failure type, and revisit trigger.</p>
+    `;
+    return;
+  }
+  const n = DATA.nodes.find(x => x.id === state.selected);
+  if (!n) { state.selected = null; renderDrawer(); return; }
+  const pal = DATA.palette[n.status] || DATA.palette.partial;
+  drawer.innerHTML = `
+    <button id="backDash" class="btn-outline" style="margin-bottom:12px">← Dashboard</button>
+    <div><span class="pill" style="background:${pal.fill};color:${pal.text};border-color:${pal.hex}">${pal.glyph} ${pal.badge}</span></div>
+    <h2>${esc(n.title)}</h2>
+    <p style="color:var(--muted);margin-top:0">${esc(n.summary)}</p>
+    <h3>Trial Log</h3>
+    ${renderMd(n.log_md)}
+  `;
+  document.getElementById('backDash').onclick = () => { state.selected = null; renderTree(); renderDrawer(); };
+}
+
+function anchor(n, side) {
+  if (side === 'top') return [n.x + n.width/2, n.y];
+  if (side === 'bottom') return [n.x + n.width/2, n.y + n.height];
+  if (side === 'left') return [n.x, n.y + n.height/2];
+  return [n.x + n.width, n.y + n.height/2];
+}
+
+function matchesFilter(n) {
+  if (state.filter === 'all') return true;
+  if (state.filter === 'main') return n.status === 'root' || n.status === 'pass' || n.status === 'partial';
+  if (state.filter === 'fail') return n.status === 'fail';
+  if (state.filter === 'planned') return n.status === 'planned';
+  return true;
+}
+
+let bounds = { minX: 0, minY: 0, w: 1000, h: 1000 };
+function renderTree() {
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+  const groups = DATA.nodes.filter(n => n.type === 'group');
+  const cards = DATA.nodes.filter(n => n.type === 'text');
+  const map = Object.fromEntries(cards.map(c => [c.id, c]));
+
+  const minX = Math.min(...DATA.nodes.map(n => n.x)) - 40;
+  const minY = Math.min(...DATA.nodes.map(n => n.type === 'group' ? n.y - 36 : n.y)) - 40;
+  const maxX = Math.max(...DATA.nodes.map(n => n.x + n.width)) + 40;
+  const maxY = Math.max(...DATA.nodes.map(n => n.y + n.height)) + 40;
+  bounds = { minX, minY, w: maxX - minX, h: maxY - minY };
+
+  const colors = [...new Set(DATA.edges.map(e => (e.color || '#2E5E4E').toUpperCase()))];
+  let defs = '<defs>' + colors.map(c => `<marker id="m_${c.slice(1)}" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="${c}"/></marker>`).join('') + '</defs>';
+
+  let body = `<g id="vp" transform="translate(${state.tx},${state.ty}) scale(${state.zoom})">`;
+  for (const g of groups) {
+    const tid = g.id.replace(/^group_/, '');
+    const isCol = state.collapsed.has(tid);
+    const gh = isCol ? 42 : g.height;
+    const gFill = isDark ? '#162032' : '#F8FAFC';
+    const gStroke = isDark ? '#334155' : '#CBD5E1';
+    const pFill = isDark ? '#1E293B' : '#F1F5F9';
+    const pText = isDark ? '#E2E8F0' : '#334155';
+    body += `<rect x="${g.x}" y="${g.y}" width="${g.width}" height="${gh}" rx="14" fill="${gFill}" stroke="${gStroke}" stroke-width="1.5"/>`;
+    const pw = Math.max(180, g.label.length * 10 + 44);
+    body += `<g class="grp-toggle" data-tid="${tid}" tabindex="0" role="button" aria-expanded="${!isCol}">`;
+    body += `<rect x="${g.x}" y="${g.y - 30}" width="${pw}" height="26" rx="8" fill="${pFill}" stroke="${gStroke}" stroke-width="1.2"/>`;
+    body += `<text x="${g.x + 12}" y="${g.y - 12}" font-size="13.5" font-weight="700" fill="${pText}">${isCol ? '▸' : '▾'} ${esc(g.label)}</text></g>`;
+    if (isCol) {
+      const cnt = cards.filter(c => c.track === tid).length;
+      body += `<text x="${g.x + 18}" y="${g.y + 26}" font-size="12.5" fill="${isDark ? '#94A3B8' : '#64748B'}">${cnt} trials collapsed — click Track header to expand</text>`;
+    }
+  }
+
+  for (const e of DATA.edges) {
+    const s = map[e.fromNode], d = map[e.toNode];
+    if (!s || !d) continue;
+    if ((s.track && state.collapsed.has(s.track)) || (d.track && state.collapsed.has(d.track))) continue;
+    const dim = (!matchesFilter(s) && !matchesFilter(d)) ? 0.18 : 1;
+    const [x1, y1] = anchor(s, e.fromSide || 'bottom');
+    const [x2, y2] = anchor(d, e.toSide || 'top');
+    const dist = Math.max(45, Math.min(110, Math.hypot(x2-x1, y2-y1) * 0.4));
+    const dm = { top:[0,-dist], bottom:[0,dist], left:[-dist,0], right:[dist,0] };
+    const [dx1, dy1] = dm[e.fromSide || 'bottom'], [dx2, dy2] = dm[e.toSide || 'top'];
+    const cx1 = x1+dx1, cy1 = y1+dy1, cx2 = x2+dx2, cy2 = y2+dy2;
+    const col = (e.color || '#2E5E4E').toUpperCase();
+    const dashed = (col === '#9E474E' || col === '#2B6E73') ? 'stroke-dasharray="6 4"' : '';
+    const sw = col === '#2E5E4E' ? 2.5 : 1.8;
+    body += `<path opacity="${dim}" d="M ${x1} ${y1} C ${cx1} ${cy1}, ${cx2} ${cy2}, ${x2} ${y2}" fill="none" stroke="${col}" stroke-width="${sw}" ${dashed} marker-end="url(#m_${col.slice(1)})"/>`;
+    if (e.label) {
+      const mx = 0.125*(x1+3*cx1+3*cx2+x2), my = 0.125*(y1+3*cy1+3*cy2+y2);
+      const pw = Math.max(46, e.label.length * 9 + 18);
+      body += `<g opacity="${dim}"><rect x="${mx-pw/2}" y="${my-11}" width="${pw}" height="22" rx="11" fill="${isDark ? '#1E293B' : '#FFFFFF'}" stroke="${col}" stroke-width="1"/><text x="${mx}" y="${my+4}" text-anchor="middle" font-size="12" font-weight="600" fill="${col}">${esc(e.label)}</text></g>`;
+    }
+  }
+
+  for (const c of cards) {
+    if (c.track && state.collapsed.has(c.track)) continue;
+    const pal = DATA.palette[c.status] || DATA.palette.partial;
+    const dim = matchesFilter(c) ? 1 : 0.22;
+    const sel = state.selected === c.id;
+    const fill = isDark ? (c.status === 'pass' ? '#132A22' : c.status === 'fail' ? '#2B171A' : c.status === 'planned' ? '#13282A' : '#1E293B') : pal.fill;
+    const tCol = isDark ? '#F1F5F9' : pal.text;
+    const mCol = isDark ? '#CBD5E1' : pal.muted;
+    const dash = pal.dash ? `stroke-dasharray="${pal.dash}"` : '';
+    const sw = sel ? 3.2 : (c.status === 'pass' || c.status === 'root' ? 2 : 1.6);
+    body += `<g class="node-g" data-id="${c.id}" opacity="${dim}" tabindex="0" role="button" aria-label="${esc(c.title)}">`;
+    body += `<rect class="card-bg" x="${c.x}" y="${c.y}" width="${c.width}" height="${c.height}" rx="12" fill="${fill}" stroke="${pal.hex}" stroke-width="${sw}" ${dash}/>`;
+    body += `<foreignObject x="${c.x + 14}" y="${c.y + 10}" width="${c.width - 28}" height="${c.height - 20}"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family:inherit;line-height:1.45;overflow:hidden"><div style="font-size:15.5px;font-weight:700;color:${tCol};margin-bottom:5px">${pal.glyph} ${esc(c.title)}</div><div style="font-size:13.5px;color:${mCol}">${esc(c.summary)}</div></div></foreignObject></g>`;
+  }
+  body += '</g>';
+  svg.innerHTML = defs + body;
+
+  svg.querySelectorAll('.node-g').forEach(el => {
+    const open = () => { state.selected = el.dataset.id; renderTree(); renderDrawer(); };
+    el.addEventListener('click', ev => { ev.stopPropagation(); open(); });
+    el.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); open(); } });
+  });
+  svg.querySelectorAll('.grp-toggle').forEach(el => {
+    const tog = () => {
+      const tid = el.dataset.tid;
+      state.collapsed.has(tid) ? state.collapsed.delete(tid) : state.collapsed.add(tid);
+      renderTree();
+    };
+    el.addEventListener('click', ev => { ev.stopPropagation(); tog(); });
+    el.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); tog(); } });
+  });
+}
+
+function fitView() {
+  const rect = stage.getBoundingClientRect();
+  const sx = (rect.width - 40) / bounds.w;
+  const sy = (rect.height - 50) / bounds.h;
+  state.zoom = Math.max(0.25, Math.min(1.15, Math.min(sx, sy)));
+  state.tx = (rect.width - bounds.w * state.zoom) / 2 - bounds.minX * state.zoom;
+  state.ty = 24 - bounds.minY * state.zoom;
+  const vp = document.getElementById('vp');
+  if (vp) vp.setAttribute('transform', `translate(${state.tx},${state.ty}) scale(${state.zoom})`);
+}
+
+function applyTransform() {
+  const vp = document.getElementById('vp');
+  if (vp) vp.setAttribute('transform', `translate(${state.tx},${state.ty}) scale(${state.zoom})`);
+}
+
+let dragging = false, lx = 0, ly = 0;
+stage.addEventListener('mousedown', e => { if (e.target.closest('.node-g,.grp-toggle')) return; dragging = true; lx = e.clientX; ly = e.clientY; });
+window.addEventListener('mousemove', e => { if (!dragging) return; state.tx += e.clientX - lx; state.ty += e.clientY - ly; lx = e.clientX; ly = e.clientY; applyTransform(); });
+window.addEventListener('mouseup', () => { dragging = false; });
+stage.addEventListener('wheel', e => {
+  e.preventDefault();
+  const rect = stage.getBoundingClientRect();
+  const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+  const factor = e.deltaY < 0 ? 1.12 : 0.89;
+  const nz = Math.max(0.2, Math.min(2.5, state.zoom * factor));
+  state.tx = mx - (mx - state.tx) * (nz / state.zoom);
+  state.ty = my - (my - state.ty) * (nz / state.zoom);
+  state.zoom = nz;
+  applyTransform();
+}, { passive: false });
+
+document.querySelectorAll('[data-filter]').forEach(btn => btn.addEventListener('click', () => {
+  state.filter = btn.dataset.filter;
+  document.querySelectorAll('[data-filter]').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+  renderTree();
+}));
+document.getElementById('zoomIn').onclick = () => { state.zoom = Math.min(2.5, state.zoom * 1.18); applyTransform(); };
+document.getElementById('zoomOut').onclick = () => { state.zoom = Math.max(0.2, state.zoom * 0.84); applyTransform(); };
+document.getElementById('zoomFit').onclick = fitView;
+document.getElementById('themeBtn').onclick = () => {
+  const cur = document.documentElement.getAttribute('data-theme');
+  document.documentElement.setAttribute('data-theme', cur === 'dark' ? 'light' : 'dark');
+  renderTree();
+};
+window.addEventListener('keydown', e => { if (e.key === 'Escape' && state.selected) { state.selected = null; renderTree(); renderDrawer(); } });
+
+renderTree();
+renderDrawer();
+fitView();
+window.addEventListener('resize', fitView);
+</script>
+</body>
+</html>

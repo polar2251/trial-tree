@@ -27,6 +27,7 @@ class TestTrialTree(unittest.TestCase):
             )
             self.assertTrue((docs / "tree.json").exists())
             self.assertTrue((docs / "TREE.svg").exists())
+            self.assertTrue((docs / "TREE.html").exists())
             self.assertTrue((docs / "TREE.canvas").exists())
             self.assertTrue((docs / "OVERVIEW.md").exists())
             self.assertTrue((docs / "TRIALS.md").exists())
@@ -34,6 +35,54 @@ class TestTrialTree(unittest.TestCase):
 
             self.assertEqual(trial_tree.main(["render", str(docs), "--canvas"]), 0)
             self.assertEqual(trial_tree.main(["validate", str(docs), "--strict"]), 0)
+
+    def test_init_without_canvas_has_no_dead_canvas_link(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            docs = Path(tmp) / "docs"
+            self.assertEqual(
+                trial_tree.main(["init", str(docs), "--project", "NoCanvas"]), 0
+            )
+            self.assertFalse((docs / "TREE.canvas").exists())
+            self.assertTrue((docs / "TREE.svg").exists())
+            self.assertTrue((docs / "TREE.html").exists())
+            self.assertNotIn(
+                "TREE.canvas", (docs / "TRIALS.md").read_text(encoding="utf-8")
+            )
+            self.assertEqual(trial_tree.main(["validate", str(docs), "--strict"]), 0)
+
+    def test_validate_catches_typo_edge_in_tree_json(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            docs = Path(tmp) / "docs"
+            trial_tree.main(["init", str(docs), "--project", "TypoEdge"])
+            tj = docs / "tree.json"
+            spec = json.loads(tj.read_text(encoding="utf-8"))
+            spec["edges"].append({"from": "T0", "to": "T99_MISSING", "kind": "main"})
+            tj.write_text(json.dumps(spec), encoding="utf-8")
+            self.assertEqual(trial_tree.main(["validate", str(docs)]), 1)
+
+    def test_export_svg_and_html_without_canvas_and_cjk_wrap(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            docs = Path(tmp) / "docs"
+            trial_tree.main(["init", str(docs), "--project", "한글연구프로젝트"])
+            svg_out = Path(tmp) / "out.svg"
+            html_out = Path(tmp) / "out.html"
+            self.assertEqual(
+                trial_tree.main(["export-svg", str(docs), "-o", str(svg_out)]), 0
+            )
+            self.assertEqual(
+                trial_tree.main(["export-html", str(docs), "-o", str(html_out)]), 0
+            )
+            root = ET.fromstring(svg_out.read_text(encoding="utf-8"))
+            self.assertTrue(root.tag.endswith("svg"))
+            html_txt = html_out.read_text(encoding="utf-8")
+            self.assertIn("한글연구프로젝트", html_txt)
+            self.assertIn("grp-toggle", html_txt)
+            cjk_lines = trial_tree._wrap_text(
+                "3성분 바인더 분업 가설 및 4조성 50,716원자 MLIP-MD 프로토콜 고정",
+                26,
+                3,
+            )
+            self.assertIn("고정", " ".join(cjk_lines))
 
     def test_validate_catches_overlap_and_broken_wikilink(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

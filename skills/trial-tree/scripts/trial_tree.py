@@ -2,12 +2,13 @@
 """Zero-dependency CLI engine for Trial Tree research experiment tracking.
 
 Subcommands:
-  init            Scaffold docs/tree.json, TREE.svg, OVERVIEW.md, TRIALS.md (+ optional --canvas)
-  render          Deterministically render TREE.svg from tree.json (0 overlaps; + optional --canvas)
+  init            Scaffold docs/tree.json, TREE.svg, TREE.html, OVERVIEW.md, TRIALS.md
+  render          Deterministically render TREE.svg + interactive TREE.html (+ optional --canvas)
   validate        Verify tree.json/TREE.svg/TREE.canvas, edges, overlaps, headings, line budgets
   archive         Archive a completed phase from TRIALS.md to docs/archive/<phase>.md
   export-mermaid  Export a clean Mermaid flowchart from tree.json
   export-svg      Render tree.json (or TREE.canvas) to a custom standalone SVG path
+  export-html     Render a standalone interactive TREE.html viewer
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ import html
 import json
 import re
 import sys
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
 
@@ -83,16 +85,17 @@ HEX_TO_STATUS: dict[str, str] = {v["hex"].upper(): k for k, v in PALETTE.items()
 # Compact, high-legibility sizing (large font-to-box ratio so SVG stays sharp at 100% width)
 CARD_MAIN_W = 320
 CARD_SIDE_W = 285
-CARD_MIN_H = 148
+CARD_MIN_H_CANVAS = 148
+CARD_MIN_H_SVG = 104
 COL_GAP = 108
 COL_STEP = CARD_MAIN_W + COL_GAP
-ROW_GAP = 54
+ROW_GAP = 50
 GROUP_PAD_X = 24
-GROUP_PAD_TOP = 24
-GROUP_PAD_BOTTOM = 22
-GROUP_GAP = 76
-DASH_MIN_H = 136
-DASH_GAP = 40
+GROUP_PAD_TOP = 22
+GROUP_PAD_BOTTOM = 20
+GROUP_GAP = 68
+DASH_MIN_H = 128
+DASH_GAP = 32
 GROUP_BORDER_HEX = "#CBD5E1"
 
 OBSIDIAN_CSS_SNIPPET = """/* Trial Tree — Design-Craft Obsidian Canvas Styling (Light & Dark) */
@@ -255,15 +258,21 @@ def _card_width_for(node: dict[str, Any]) -> int:
     return CARD_MAIN_W
 
 
-def _estimate_card_height(title: str, summary: str, card_w: int) -> int:
+def _estimate_card_height(
+    title: str, summary: str, card_w: int, compact: bool = False
+) -> int:
     """Estimate compact, scrollbar-free card height from wrapped Latin/CJK lines."""
     scale = card_w / float(CARD_MAIN_W)
-    title_units = max(22.0, 29.0 * scale)
-    sum_units = max(25.0, 33.0 * scale)
+    title_units = max(21.0, 28.0 * scale)
+    sum_units = max(24.0, 32.0 * scale)
     title_lines = max(1, len(_wrap_text(title, max_units=title_units, max_lines=2)))
     summary_lines = max(1, len(_wrap_text(summary, max_units=sum_units, max_lines=4)))
+    if compact:
+        # Tight SVG/HTML height without Obsidian's bottom [[TRIALS]] link padding
+        est = 22 + title_lines * 24 + 8 + summary_lines * 23 + 16
+        return max(CARD_MIN_H_SVG, est)
     est = 28 + title_lines * 25 + 6 + summary_lines * 22 + 28 + 14
-    return max(CARD_MIN_H, est)
+    return max(CARD_MIN_H_CANVAS, est)
 
 
 def _estimate_banner_height(lines: list[str], banner_w: int) -> int:
@@ -271,10 +280,10 @@ def _estimate_banner_height(lines: list[str], banner_w: int) -> int:
     total = 0
     for ln in lines:
         total += max(1, len(_wrap_text(ln, max_units=max_units, max_lines=2)))
-    return max(DASH_MIN_H, 68 + total * 23)
+    return max(DASH_MIN_H, 60 + total * 22)
 
 
-def build_canvas(spec: dict[str, Any]) -> dict[str, Any]:
+def build_canvas(spec: dict[str, Any], compact: bool = False) -> dict[str, Any]:
     """Compute a deterministic, zero-overlap Obsidian JSON Canvas from tree.json."""
     project = spec.get("project", "Research Project")
     dash = spec.get("dashboard", {})
@@ -313,7 +322,6 @@ def build_canvas(spec: dict[str, Any]) -> dict[str, Any]:
             "Planned" if status == "planned" else title
         )
         link_label = "→ planned" if status == "planned" else "→ log"
-        # Dual encoding: geometric glyph + status color + border
         card_text = (
             f"**{style['glyph']} {title}**\n"
             f"{summary}\n\n"
@@ -333,6 +341,8 @@ def build_canvas(spec: dict[str, Any]) -> dict[str, Any]:
         node_coords[node["id"]] = entry
         max_canvas_right = max(max_canvas_right, x + w + GROUP_PAD_X)
 
+    min_h = CARD_MIN_H_SVG if compact else CARD_MIN_H_CANVAS
+
     def _layout_block(block_nodes: list[dict[str, Any]], base_y: int) -> tuple[int, int]:
         """Lay out a block of nodes with dynamic per-row heights. Returns (right_edge, total_height)."""
         grid = _assign_grid(block_nodes)
@@ -342,9 +352,11 @@ def build_canvas(spec: dict[str, Any]) -> dict[str, Any]:
         for node in block_nodes:
             r, c = grid[node["id"]]
             w = _card_width_for(node)
-            h = _estimate_card_height(node["title"], node.get("summary", ""), w)
+            h = _estimate_card_height(
+                node["title"], node.get("summary", ""), w, compact=compact
+            )
             node_dims[node["id"]] = (w, h)
-            row_heights[r] = max(row_heights.get(r, CARD_MIN_H), h)
+            row_heights[r] = max(row_heights.get(r, min_h), h)
             max_right = max(max_right, c * COL_STEP + w)
 
         max_row = max(r for r, _ in grid.values())
@@ -352,7 +364,7 @@ def build_canvas(spec: dict[str, Any]) -> dict[str, Any]:
         y_acc = base_y
         for r in range(max_row + 1):
             row_y[r] = y_acc
-            y_acc += row_heights.get(r, CARD_MIN_H) + ROW_GAP
+            y_acc += row_heights.get(r, min_h) + ROW_GAP
 
         for node in block_nodes:
             r, c = grid[node["id"]]
@@ -494,10 +506,11 @@ def cmd_init(args: argparse.Namespace) -> int:
     if not tree_json.exists() or args.force:
         _write_json(tree_json, spec)
 
-    canvas = build_canvas(_read_json(tree_json))
-    _write_svg(canvas, docs_dir / "TREE.svg")
+    spec_loaded = _read_json(tree_json)
+    svg_canvas = build_canvas(spec_loaded, compact=True)
+    _write_svg(svg_canvas, docs_dir / "TREE.svg", project_title=project)
     if args.canvas:
-        _write_json(docs_dir / "TREE.canvas", canvas)
+        _write_json(docs_dir / "TREE.canvas", build_canvas(spec_loaded, compact=False))
 
     overview_path = docs_dir / "OVERVIEW.md"
     if not overview_path.exists() or args.force:
@@ -512,7 +525,7 @@ tags: [research, trial-tree, overview]
 
 # {project} Overview
 
-- **Trial Log**: [[TRIALS|TRIALS.md]]{canvas_link}
+- **Interactive Viewer**: [TREE.html](TREE.html) | **Trial Log**: [[TRIALS|TRIALS.md]]{canvas_link}
 
 ## 1. Research Overview
 1. **Problem**: State the core limitation of existing approaches.
@@ -547,6 +560,7 @@ tags: [research, trial-tree, overview]
 
     trials_path = docs_dir / "TRIALS.md"
     if not trials_path.exists() or args.force:
+        trials_canvas_link = " | **Canvas**: [[TREE.canvas|TREE.canvas]]" if args.canvas else ""
         trials_path.write_text(
             f"""---
 project: {project}
@@ -556,7 +570,7 @@ tags: [research, trial-log]
 
 # {project} Trial Log
 
-- **Overview**: [[OVERVIEW|OVERVIEW.md]] | **Canvas**: [[TREE.canvas|TREE.canvas]]
+- **Overview**: [[OVERVIEW|OVERVIEW.md]] | **Interactive Tree**: [TREE.html](TREE.html){trials_canvas_link}
 - **Quick Jump**: [[#T0. Scope & Kill Criteria|T0]] · [[#Planned|Planned]]
 - **Policy**: Judge every run against pre-locked Kill Criteria; record Failure Type and Revisit Trigger for every failed or discarded branch.
 
@@ -613,6 +627,7 @@ tags: [research, trial-log]
         appearance["enabledCssSnippets"] = enabled
         _write_json(appearance_path, appearance)
 
+    _write_html(spec_loaded, trials_path, docs_dir / "TREE.html")
     print(f"Initialized Trial Tree in {docs_dir}")
     return 0
 
@@ -624,14 +639,19 @@ def cmd_render(args: argparse.Namespace) -> int:
         print(f"ERROR: {tree_json} not found.", file=sys.stderr)
         return 1
     spec = _read_json(tree_json)
-    canvas = build_canvas(spec)
+    svg_canvas = build_canvas(spec, compact=True)
     svg_path = docs_dir / "TREE.svg"
-    vb_w, vb_h = _write_svg(canvas, svg_path)
-    text_count = sum(1 for n in canvas["nodes"] if n.get("type") == "text")
-    msg = f"Rendered {svg_path} ({vb_w}x{vb_h}, {text_count} cards, {len(canvas['edges'])} edges)"
+    vb_w, vb_h = _write_svg(svg_canvas, svg_path, project_title=spec.get("project", ""))
+    html_path = docs_dir / "TREE.html"
+    _write_html(spec, docs_dir / "TRIALS.md", html_path)
+    text_count = sum(1 for n in svg_canvas["nodes"] if n.get("type") == "text")
+    msg = (
+        f"Rendered {svg_path.name} ({vb_w}x{vb_h}, {text_count} cards, {len(svg_canvas['edges'])} edges)"
+        f" + {html_path.name}"
+    )
     if args.canvas or (docs_dir / "TREE.canvas").exists():
         canvas_path = docs_dir / "TREE.canvas"
-        _write_json(canvas_path, canvas)
+        _write_json(canvas_path, build_canvas(spec, compact=False))
         msg += f" + {canvas_path.name}"
     print(msg)
     return 0
@@ -648,22 +668,41 @@ def cmd_validate(args: argparse.Namespace) -> int:
     errors: list[str] = []
     warnings: list[str] = []
 
+    # 1. Validate raw tree.json edges before build_canvas filters anything
+    raw_spec: dict[str, Any] | None = None
+    if tree_json.exists():
+        try:
+            raw_spec = _read_json(tree_json)
+            raw_ids = {n["id"] for n in raw_spec.get("nodes", []) if "id" in n}
+            for idx, e in enumerate(raw_spec.get("edges", []), start=1):
+                if e.get("from") not in raw_ids or e.get("to") not in raw_ids:
+                    errors.append(
+                        f"Broken edge #{idx} in tree.json: {e.get('from')} -> {e.get('to')}"
+                    )
+        except json.JSONDecodeError as exc:
+            errors.append(f"Invalid JSON in tree.json: {exc}")
+
+    # 2. Validate TREE.svg XML if present
+    if svg_path.exists():
+        try:
+            root = ET.fromstring(svg_path.read_text(encoding="utf-8"))
+            if not root.tag.endswith("svg"):
+                errors.append(f"{svg_path.name} root element is not <svg>")
+        except ET.ParseError as exc:
+            errors.append(f"Invalid XML in TREE.svg: {exc}")
+    elif not canvas_path.exists():
+        errors.append(f"Missing {svg_path} (run `render`)")
+
     canvas: dict[str, Any] = {"nodes": [], "edges": []}
     if canvas_path.exists():
         try:
             canvas = _read_json(canvas_path)
         except json.JSONDecodeError as exc:
             errors.append(f"Invalid JSON in TREE.canvas: {exc}")
-    elif tree_json.exists():
-        try:
-            canvas = build_canvas(_read_json(tree_json))
-        except json.JSONDecodeError as exc:
-            errors.append(f"Invalid JSON in tree.json: {exc}")
+    elif raw_spec is not None:
+        canvas = build_canvas(raw_spec, compact=True)
     else:
         errors.append(f"Missing {tree_json} and {canvas_path}")
-
-    if not svg_path.exists() and not canvas_path.exists():
-        errors.append(f"Missing {svg_path} (run `render`)")
 
     nodes = canvas.get("nodes", [])
     edges = canvas.get("edges", [])
@@ -810,7 +849,9 @@ tags: [research, trial-archive]
         f"- **Details & Failure Triggers**: Open [[archive/{phase}|{phase}.md]].\n\n"
     )
     new_content = content[: match.start()] + anchor + content[match.end() :]
-    trials_path.write_text(new_content.rstrip() + "\n", encoding="utf-8")
+    tmp_path = trials_path.with_suffix(".md.tmp")
+    tmp_path.write_text(new_content.rstrip() + "\n", encoding="utf-8")
+    tmp_path.replace(trials_path)
     print(f"Archived '{phase_title}' -> {archive_file}")
     return 0
 
@@ -922,16 +963,12 @@ def _bezier_path(
     return path, (mx, my)
 
 
-def _parse_card_text(text: str) -> tuple[str, list[str], str]:
+def _parse_card_text(text: str) -> tuple[str, list[str]]:
     raw_lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
     title = ""
     body: list[str] = []
-    footer = ""
     for ln in raw_lines:
         if ln.startswith("[[") and ln.endswith("]]"):
-            m = re.match(r"\[\[([^|\]]+)(?:\|([^\]]+))?\]\]", ln)
-            if m:
-                footer = f"↗ {m.group(1).replace('#', ' · ')}"
             continue
         if ln == "---":
             continue
@@ -944,10 +981,12 @@ def _parse_card_text(text: str) -> tuple[str, list[str], str]:
         body.append(cleaned)
     if not title and body:
         title = body.pop(0)
-    return title, body, footer
+    return title, body
 
 
-def _write_svg(canvas: dict[str, Any], out_path: Path) -> tuple[int, int]:
+def _write_svg(
+    canvas: dict[str, Any], out_path: Path, project_title: str = ""
+) -> tuple[int, int]:
     nodes = canvas.get("nodes", [])
     edges = canvas.get("edges", [])
     if not nodes:
@@ -955,7 +994,10 @@ def _write_svg(canvas: dict[str, Any], out_path: Path) -> tuple[int, int]:
 
     pad = 28
     min_x = min(n["x"] for n in nodes) - pad
-    min_y = min(n["y"] for n in nodes) - pad
+    # Account for floating group pill header (drawn 30px above group.y)
+    min_y = min(
+        (n["y"] - 34 if n.get("type") == "group" else n["y"]) for n in nodes
+    ) - pad
     max_x = max(n["x"] + n["width"] for n in nodes) + pad
     max_y = max(n["y"] + n["height"] for n in nodes) + pad
     vb_w = max_x - min_x
@@ -1060,7 +1102,7 @@ def _write_svg(canvas: dict[str, Any], out_path: Path) -> tuple[int, int]:
         col = n.get("color", "#3B5B78").upper()
         status = HEX_TO_STATUS.get(col, "partial")
         style = PALETTE[status]
-        title, body_lines, footer = _parse_card_text(n.get("text", ""))
+        title, body_lines = _parse_card_text(n.get("text", ""))
 
         if n["id"] == "dashboard":
             # Clean top banner without anti-pattern one-sided accent bar
@@ -1068,7 +1110,10 @@ def _write_svg(canvas: dict[str, Any], out_path: Path) -> tuple[int, int]:
                 f'  <rect x="{x}" y="{y}" width="{w}" height="{h}" rx="14" '
                 f'fill="#F8FAF9" stroke="#2E5E4E" stroke-width="1.8"/>'
             )
-            dash_head = title.split("Overview")[0].strip()
+            raw_head = f"{project_title} · Trial Tree Dashboard" if project_title else title.split("Overview")[0].strip()
+            head_units = max(18.0, (w - 365) / 9.5)
+            head_trim = _wrap_text(raw_head, max_units=head_units, max_lines=1)
+            dash_head = head_trim[0] if head_trim else raw_head
             svg.append(
                 f'  <text x="{x + 22}" y="{y + 32}" class="font dash-title">{html.escape(dash_head)}</text>'
             )
@@ -1134,27 +1179,453 @@ def _write_svg(canvas: dict[str, Any], out_path: Path) -> tuple[int, int]:
     return vb_w, vb_h
 
 
+def _parse_trials_sections(trials_path: Path) -> dict[str, str]:
+    """Extract heading -> markdown body map from TRIALS.md for the interactive HTML drawer."""
+    if not trials_path.exists():
+        return {}
+    text = trials_path.read_text(encoding="utf-8")
+    sections: dict[str, str] = {}
+    cur_key: str | None = None
+    buf: list[str] = []
+    for line in text.splitlines():
+        m = re.match(r"^(#{2,3})\s+(.+)$", line)
+        if m:
+            if cur_key is not None:
+                sections[cur_key] = "\n".join(buf).strip()
+            cur_key = m.group(2).strip()
+            buf = []
+        elif cur_key is not None:
+            buf.append(line)
+    if cur_key is not None:
+        sections[cur_key] = "\n".join(buf).strip()
+    return sections
+
+
+def _write_html(
+    spec: dict[str, Any], trials_path: Path, out_path: Path
+) -> None:
+    """Write a standalone, zero-dependency interactive HTML viewer (TREE.html)."""
+    canvas = build_canvas(spec, compact=True)
+    sections = _parse_trials_sections(trials_path)
+    spec_nodes = {n["id"]: n for n in spec.get("nodes", [])}
+
+    payload_nodes: list[dict[str, Any]] = []
+    for n in canvas["nodes"]:
+        if n["id"] == "dashboard":
+            continue
+        item = dict(n)
+        if n.get("type") == "text":
+            raw = spec_nodes.get(n["id"], {})
+            status = raw.get("status", "partial")
+            heading = raw.get("log_heading") or (
+                "Planned" if status == "planned" else raw.get("title", "")
+            )
+            item["status"] = status
+            item["track"] = raw.get("track")
+            item["title"] = raw.get("title", n["id"])
+            item["summary"] = raw.get("summary", "")
+            item["glyph"] = PALETTE.get(status, PALETTE["partial"])["glyph"]
+            item["badge"] = PALETTE.get(status, PALETTE["partial"])["badge"]
+            item["log_heading"] = heading
+            item["log_md"] = sections.get(heading, "")
+        payload_nodes.append(item)
+
+    data = {
+        "project": spec.get("project", "Trial Tree"),
+        "updated": spec.get("updated", _today()),
+        "dashboard": spec.get("dashboard", {}),
+        "palette": PALETTE,
+        "nodes": payload_nodes,
+        "edges": canvas["edges"],
+    }
+    safe_json = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
+    title_esc = html.escape(f"{data['project']} · Trial Tree")
+
+    html_doc = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>{title_esc}</title>
+<style>
+  :root {{
+    color-scheme: light dark;
+    --bg: #F8FAFC; --surface: #FFFFFF; --surface-2: #F1F5F9;
+    --border: #CBD5E1; --text: #0F172A; --muted: #475569;
+    --accent: #2E5E4E; --accent-soft: #ECF5F1;
+    --warn-bg: #FBF3F4; --warn-border: #9E474E; --warn-text: #592227;
+    --shadow: 0 2px 10px rgba(15,23,42,0.06);
+  }}
+  [data-theme="dark"] {{
+    --bg: #0F172A; --surface: #1E293B; --surface-2: #0B1220;
+    --border: #334155; --text: #F1F5F9; --muted: #94A3B8;
+    --accent: #4CA385; --accent-soft: #132A22;
+    --warn-bg: #2B171A; --warn-border: #C46B72; --warn-text: #F6D5D8;
+    --shadow: 0 6px 20px rgba(0,0,0,0.4);
+  }}
+  * {{ box-sizing: border-box; }}
+  html, body {{ margin: 0; height: 100%; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif; background: var(--bg); color: var(--text); font-variant-numeric: tabular-nums; overflow: hidden; }}
+  .app {{ display: grid; grid-template-rows: 54px 1fr; height: 100vh; }}
+  .topbar {{ display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 16px; background: var(--surface); border-bottom: 1px solid var(--border); z-index: 10; }}
+  .brand {{ display: flex; align-items: center; gap: 10px; min-width: 0; }}
+  .brand h1 {{ font-size: 15px; font-weight: 700; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
+  .brand span {{ font-size: 12px; color: var(--muted); }}
+  .controls {{ display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }}
+  .seg {{ display: inline-flex; background: var(--surface-2); padding: 3px; border-radius: 9px; border: 1px solid var(--border); }}
+  button {{ font: inherit; font-size: 12.5px; font-weight: 600; color: var(--text); background: transparent; border: 1px solid transparent; border-radius: 7px; padding: 5px 10px; cursor: pointer; touch-action: manipulation; }}
+  button:hover {{ background: var(--surface); }}
+  button:focus-visible {{ outline: 2px solid var(--accent); outline-offset: 2px; }}
+  .seg button[aria-pressed="true"] {{ background: var(--surface); border-color: var(--border); box-shadow: var(--shadow); color: var(--accent); }}
+  .btn-outline {{ background: var(--surface); border-color: var(--border); }}
+  .workspace {{ display: grid; grid-template-columns: 1fr 390px; height: calc(100vh - 54px); min-height: 0; }}
+  @media (max-width: 920px) {{ .workspace {{ grid-template-columns: 1fr; }} .drawer {{ position: fixed; right: 0; top: 54px; bottom: 0; width: min(390px, 92vw); z-index: 20; box-shadow: var(--shadow); }} }}
+  .stage {{ position: relative; overflow: hidden; cursor: grab; background: radial-gradient(circle at 1px 1px, var(--border) 1px, transparent 0); background-size: 24px 24px; }}
+  .stage:active {{ cursor: grabbing; }}
+  .stage svg {{ width: 100%; height: 100%; display: block; }}
+  .drawer {{ background: var(--surface); border-left: 1px solid var(--border); overflow-y: auto; overscroll-behavior: contain; padding: 18px 20px; }}
+  .drawer h2 {{ font-size: 16px; margin: 0 0 8px; line-height: 1.35; }}
+  .drawer h3 {{ font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 18px 0 8px; }}
+  .drawer p, .drawer li {{ font-size: 13.5px; line-height: 1.55; color: var(--text); }}
+  .drawer ul {{ padding-left: 18px; margin: 6px 0; }}
+  .pill {{ display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 700; padding: 3px 10px; border-radius: 999px; border: 1px solid; margin-bottom: 10px; }}
+  .kpi {{ background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 11px 13px; margin-bottom: 10px; }}
+  .kpi b {{ display: block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin-bottom: 3px; }}
+  .kpi span {{ font-size: 13px; line-height: 1.45; }}
+  .warn {{ background: var(--warn-bg); border: 1px solid var(--warn-border); color: var(--warn-text); border-radius: 10px; padding: 11px 13px; margin: 12px 0; font-size: 13px; line-height: 1.5; }}
+  table {{ width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 12.5px; }}
+  th, td {{ text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }}
+  th {{ font-weight: 700; color: var(--muted); background: var(--surface-2); }}
+  code {{ font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }}
+  .hint {{ position: absolute; left: 14px; bottom: 12px; font-size: 12px; color: var(--muted); background: var(--surface); border: 1px solid var(--border); padding: 5px 10px; border-radius: 8px; pointer-events: none; }}
+  .node-g {{ cursor: pointer; }}
+  .node-g:focus-visible rect.card-bg {{ stroke-width: 3.5px; }}
+  .grp-toggle {{ cursor: pointer; }}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <h1 id="projTitle"></h1>
+      <span id="projUpdated"></span>
+    </div>
+    <div class="controls">
+      <div class="seg" role="group" aria-label="Filter trials">
+        <button data-filter="all" aria-pressed="true">All</button>
+        <button data-filter="main" aria-pressed="false">Main</button>
+        <button data-filter="fail" aria-pressed="false">Failures</button>
+        <button data-filter="planned" aria-pressed="false">Planned</button>
+      </div>
+      <div class="seg" role="group" aria-label="Zoom controls">
+        <button id="zoomOut" aria-label="Zoom out">−</button>
+        <button id="zoomFit" aria-label="Fit to view">Fit</button>
+        <button id="zoomIn" aria-label="Zoom in">+</button>
+      </div>
+      <button id="themeBtn" class="btn-outline" aria-label="Toggle theme">Theme</button>
+    </div>
+  </header>
+  <main class="workspace">
+    <section class="stage" id="stage" aria-label="Interactive Trial Tree Canvas">
+      <svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div class="hint">Scroll to zoom · Drag to pan · Click card for details · Click Track header to collapse</div>
+    </section>
+    <aside class="drawer" id="drawer" aria-live="polite"></aside>
+  </main>
+</div>
+<script>
+const DATA = {safe_json};
+const state = {{ filter: 'all', selected: null, collapsed: new Set(), zoom: 1, tx: 0, ty: 0 }};
+const svg = document.getElementById('svg');
+const stage = document.getElementById('stage');
+const drawer = document.getElementById('drawer');
+document.getElementById('projTitle').textContent = DATA.project + ' · Trial Tree';
+document.getElementById('projUpdated').textContent = DATA.updated || '';
+
+function esc(s) {{
+  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}}
+
+function renderMd(md) {{
+  if (!md) return '<p style="color:var(--muted)">No detailed log entry found for this node.</p>';
+  const lines = md.split(/\\r?\\n/);
+  let out = [], inList = false, inTable = false, inWarn = false, warnBuf = [];
+  const flushList = () => {{ if (inList) {{ out.push('</ul>'); inList = false; }} }};
+  const flushTable = () => {{ if (inTable) {{ out.push('</tbody></table>'); inTable = false; }} }};
+  const flushWarn = () => {{ if (inWarn) {{ out.push('<div class="warn">' + warnBuf.join('<br>') + '</div>'); warnBuf = []; inWarn = false; }} }};
+  const inline = (s) => esc(s)
+    .replace(/\\*\\*(.+?)\\*\\*/g, '<strong>$1</strong>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\\[\\[([^|\\]]+)\\|([^\\]]+)\\]\\]/g, '$2')
+    .replace(/\\[\\[([^\\]]+)\\]\\]/g, '$1')
+    .replace(/\\[([^\\]]+)\\]\\(([^)]+)\\)/g, '<code>$1</code>');
+
+  for (let i = 0; i < lines.length; i++) {{
+    const ln = lines[i].trim();
+    if (!ln || ln === '---') {{ flushList(); flushTable(); flushWarn(); continue; }}
+    if (ln.startsWith('>')) {{
+      flushList(); flushTable();
+      const inner = ln.replace(/^>\\s*/, '');
+      if (inner.startsWith('[!')) {{ inWarn = true; warnBuf.push('<strong>' + esc(inner.replace(/^\\[![^\\]]+\\]\\s*/, '')) + '</strong>'); }}
+      else {{ inWarn = true; warnBuf.push(inline(inner.replace(/^-\\s*/, '• '))); }}
+      continue;
+    }}
+    flushWarn();
+    if (ln.startsWith('|')) {{
+      flushList();
+      if (/^\\|[\\s:|-]+\\|$/.test(ln)) continue;
+      const cells = ln.slice(1, -1).split('|').map(c => c.trim());
+      if (!inTable) {{
+        inTable = true;
+        out.push('<table><thead><tr>' + cells.map(c => '<th>' + inline(c) + '</th>').join('') + '</tr></thead><tbody>');
+      }} else {{
+        out.push('<tr>' + cells.map(c => '<td>' + inline(c) + '</td>').join('') + '</tr>');
+      }}
+      continue;
+    }}
+    flushTable();
+    if (ln.startsWith('- ')) {{
+      if (!inList) {{ out.push('<ul>'); inList = true; }}
+      out.push('<li>' + inline(ln.slice(2)) + '</li>');
+    }} else {{
+      flushList();
+      out.push('<p>' + inline(ln) + '</p>');
+    }}
+  }}
+  flushList(); flushTable(); flushWarn();
+  return out.join('');
+}}
+
+function renderDrawer() {{
+  const d = DATA.dashboard || {{}};
+  if (!state.selected) {{
+    drawer.innerHTML = `
+      <h2>${{esc(DATA.project)}} Dashboard</h2>
+      <div class="kpi"><b>Best Baseline</b><span>${{esc(d.best || 'TBD')}}</span></div>
+      <div class="kpi"><b>Current Bottleneck</b><span>${{esc(d.bottleneck || 'None')}}</span></div>
+      <div class="kpi"><b>Queued Branches</b><span>${{esc(d.next || 'None')}}</span></div>
+      <h3>Legend (Dual Encoded)</h3>
+      <p>◆ Pass · ◐ Partial · ✕ Fail/Killed · ◇ Planned · ◎ Root</p>
+      <p style="color:var(--muted);font-size:12.5px">Select any node on the canvas to inspect its metrics, failure type, and revisit trigger.</p>
+    `;
+    return;
+  }}
+  const n = DATA.nodes.find(x => x.id === state.selected);
+  if (!n) {{ state.selected = null; renderDrawer(); return; }}
+  const pal = DATA.palette[n.status] || DATA.palette.partial;
+  drawer.innerHTML = `
+    <button id="backDash" class="btn-outline" style="margin-bottom:12px">← Dashboard</button>
+    <div><span class="pill" style="background:${{pal.fill}};color:${{pal.text}};border-color:${{pal.hex}}">${{pal.glyph}} ${{pal.badge}}</span></div>
+    <h2>${{esc(n.title)}}</h2>
+    <p style="color:var(--muted);margin-top:0">${{esc(n.summary)}}</p>
+    <h3>Trial Log</h3>
+    ${{renderMd(n.log_md)}}
+  `;
+  document.getElementById('backDash').onclick = () => {{ state.selected = null; renderTree(); renderDrawer(); }};
+}}
+
+function anchor(n, side) {{
+  if (side === 'top') return [n.x + n.width/2, n.y];
+  if (side === 'bottom') return [n.x + n.width/2, n.y + n.height];
+  if (side === 'left') return [n.x, n.y + n.height/2];
+  return [n.x + n.width, n.y + n.height/2];
+}}
+
+function matchesFilter(n) {{
+  if (state.filter === 'all') return true;
+  if (state.filter === 'main') return n.status === 'root' || n.status === 'pass' || n.status === 'partial';
+  if (state.filter === 'fail') return n.status === 'fail';
+  if (state.filter === 'planned') return n.status === 'planned';
+  return true;
+}}
+
+let bounds = {{ minX: 0, minY: 0, w: 1000, h: 1000 }};
+function renderTree() {{
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+  const groups = DATA.nodes.filter(n => n.type === 'group');
+  const cards = DATA.nodes.filter(n => n.type === 'text');
+  const map = Object.fromEntries(cards.map(c => [c.id, c]));
+
+  const minX = Math.min(...DATA.nodes.map(n => n.x)) - 40;
+  const minY = Math.min(...DATA.nodes.map(n => n.type === 'group' ? n.y - 36 : n.y)) - 40;
+  const maxX = Math.max(...DATA.nodes.map(n => n.x + n.width)) + 40;
+  const maxY = Math.max(...DATA.nodes.map(n => n.y + n.height)) + 40;
+  bounds = {{ minX, minY, w: maxX - minX, h: maxY - minY }};
+
+  const colors = [...new Set(DATA.edges.map(e => (e.color || '#2E5E4E').toUpperCase()))];
+  let defs = '<defs>' + colors.map(c => `<marker id="m_${{c.slice(1)}}" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="${{c}}"/></marker>`).join('') + '</defs>';
+
+  let body = `<g id="vp" transform="translate(${{state.tx}},${{state.ty}}) scale(${{state.zoom}})">`;
+  for (const g of groups) {{
+    const tid = g.id.replace(/^group_/, '');
+    const isCol = state.collapsed.has(tid);
+    const gh = isCol ? 42 : g.height;
+    const gFill = isDark ? '#162032' : '#F8FAFC';
+    const gStroke = isDark ? '#334155' : '#CBD5E1';
+    const pFill = isDark ? '#1E293B' : '#F1F5F9';
+    const pText = isDark ? '#E2E8F0' : '#334155';
+    body += `<rect x="${{g.x}}" y="${{g.y}}" width="${{g.width}}" height="${{gh}}" rx="14" fill="${{gFill}}" stroke="${{gStroke}}" stroke-width="1.5"/>`;
+    const pw = Math.max(180, g.label.length * 10 + 44);
+    body += `<g class="grp-toggle" data-tid="${{tid}}" tabindex="0" role="button" aria-expanded="${{!isCol}}">`;
+    body += `<rect x="${{g.x}}" y="${{g.y - 30}}" width="${{pw}}" height="26" rx="8" fill="${{pFill}}" stroke="${{gStroke}}" stroke-width="1.2"/>`;
+    body += `<text x="${{g.x + 12}}" y="${{g.y - 12}}" font-size="13.5" font-weight="700" fill="${{pText}}">${{isCol ? '▸' : '▾'}} ${{esc(g.label)}}</text></g>`;
+    if (isCol) {{
+      const cnt = cards.filter(c => c.track === tid).length;
+      body += `<text x="${{g.x + 18}}" y="${{g.y + 26}}" font-size="12.5" fill="${{isDark ? '#94A3B8' : '#64748B'}}">${{cnt}} trials collapsed — click Track header to expand</text>`;
+    }}
+  }}
+
+  for (const e of DATA.edges) {{
+    const s = map[e.fromNode], d = map[e.toNode];
+    if (!s || !d) continue;
+    if ((s.track && state.collapsed.has(s.track)) || (d.track && state.collapsed.has(d.track))) continue;
+    const dim = (!matchesFilter(s) && !matchesFilter(d)) ? 0.18 : 1;
+    const [x1, y1] = anchor(s, e.fromSide || 'bottom');
+    const [x2, y2] = anchor(d, e.toSide || 'top');
+    const dist = Math.max(45, Math.min(110, Math.hypot(x2-x1, y2-y1) * 0.4));
+    const dm = {{ top:[0,-dist], bottom:[0,dist], left:[-dist,0], right:[dist,0] }};
+    const [dx1, dy1] = dm[e.fromSide || 'bottom'], [dx2, dy2] = dm[e.toSide || 'top'];
+    const cx1 = x1+dx1, cy1 = y1+dy1, cx2 = x2+dx2, cy2 = y2+dy2;
+    const col = (e.color || '#2E5E4E').toUpperCase();
+    const dashed = (col === '#9E474E' || col === '#2B6E73') ? 'stroke-dasharray="6 4"' : '';
+    const sw = col === '#2E5E4E' ? 2.5 : 1.8;
+    body += `<path opacity="${{dim}}" d="M ${{x1}} ${{y1}} C ${{cx1}} ${{cy1}}, ${{cx2}} ${{cy2}}, ${{x2}} ${{y2}}" fill="none" stroke="${{col}}" stroke-width="${{sw}}" ${{dashed}} marker-end="url(#m_${{col.slice(1)}})"/>`;
+    if (e.label) {{
+      const mx = 0.125*(x1+3*cx1+3*cx2+x2), my = 0.125*(y1+3*cy1+3*cy2+y2);
+      const pw = Math.max(46, e.label.length * 9 + 18);
+      body += `<g opacity="${{dim}}"><rect x="${{mx-pw/2}}" y="${{my-11}}" width="${{pw}}" height="22" rx="11" fill="${{isDark ? '#1E293B' : '#FFFFFF'}}" stroke="${{col}}" stroke-width="1"/><text x="${{mx}}" y="${{my+4}}" text-anchor="middle" font-size="12" font-weight="600" fill="${{col}}">${{esc(e.label)}}</text></g>`;
+    }}
+  }}
+
+  for (const c of cards) {{
+    if (c.track && state.collapsed.has(c.track)) continue;
+    const pal = DATA.palette[c.status] || DATA.palette.partial;
+    const dim = matchesFilter(c) ? 1 : 0.22;
+    const sel = state.selected === c.id;
+    const fill = isDark ? (c.status === 'pass' ? '#132A22' : c.status === 'fail' ? '#2B171A' : c.status === 'planned' ? '#13282A' : '#1E293B') : pal.fill;
+    const tCol = isDark ? '#F1F5F9' : pal.text;
+    const mCol = isDark ? '#CBD5E1' : pal.muted;
+    const dash = pal.dash ? `stroke-dasharray="${{pal.dash}}"` : '';
+    const sw = sel ? 3.2 : (c.status === 'pass' || c.status === 'root' ? 2 : 1.6);
+    body += `<g class="node-g" data-id="${{c.id}}" opacity="${{dim}}" tabindex="0" role="button" aria-label="${{esc(c.title)}}">`;
+    body += `<rect class="card-bg" x="${{c.x}}" y="${{c.y}}" width="${{c.width}}" height="${{c.height}}" rx="12" fill="${{fill}}" stroke="${{pal.hex}}" stroke-width="${{sw}}" ${{dash}}/>`;
+    body += `<foreignObject x="${{c.x + 14}}" y="${{c.y + 10}}" width="${{c.width - 28}}" height="${{c.height - 20}}"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family:inherit;line-height:1.45;overflow:hidden"><div style="font-size:15.5px;font-weight:700;color:${{tCol}};margin-bottom:5px">${{pal.glyph}} ${{esc(c.title)}}</div><div style="font-size:13.5px;color:${{mCol}}">${{esc(c.summary)}}</div></div></foreignObject></g>`;
+  }}
+  body += '</g>';
+  svg.innerHTML = defs + body;
+
+  svg.querySelectorAll('.node-g').forEach(el => {{
+    const open = () => {{ state.selected = el.dataset.id; renderTree(); renderDrawer(); }};
+    el.addEventListener('click', ev => {{ ev.stopPropagation(); open(); }});
+    el.addEventListener('keydown', ev => {{ if (ev.key === 'Enter' || ev.key === ' ') {{ ev.preventDefault(); open(); }} }});
+  }});
+  svg.querySelectorAll('.grp-toggle').forEach(el => {{
+    const tog = () => {{
+      const tid = el.dataset.tid;
+      state.collapsed.has(tid) ? state.collapsed.delete(tid) : state.collapsed.add(tid);
+      renderTree();
+    }};
+    el.addEventListener('click', ev => {{ ev.stopPropagation(); tog(); }});
+    el.addEventListener('keydown', ev => {{ if (ev.key === 'Enter' || ev.key === ' ') {{ ev.preventDefault(); tog(); }} }});
+  }});
+}}
+
+function fitView() {{
+  const rect = stage.getBoundingClientRect();
+  const sx = (rect.width - 40) / bounds.w;
+  const sy = (rect.height - 50) / bounds.h;
+  state.zoom = Math.max(0.25, Math.min(1.15, Math.min(sx, sy)));
+  state.tx = (rect.width - bounds.w * state.zoom) / 2 - bounds.minX * state.zoom;
+  state.ty = 24 - bounds.minY * state.zoom;
+  const vp = document.getElementById('vp');
+  if (vp) vp.setAttribute('transform', `translate(${{state.tx}},${{state.ty}}) scale(${{state.zoom}})`);
+}}
+
+function applyTransform() {{
+  const vp = document.getElementById('vp');
+  if (vp) vp.setAttribute('transform', `translate(${{state.tx}},${{state.ty}}) scale(${{state.zoom}})`);
+}}
+
+let dragging = false, lx = 0, ly = 0;
+stage.addEventListener('mousedown', e => {{ if (e.target.closest('.node-g,.grp-toggle')) return; dragging = true; lx = e.clientX; ly = e.clientY; }});
+window.addEventListener('mousemove', e => {{ if (!dragging) return; state.tx += e.clientX - lx; state.ty += e.clientY - ly; lx = e.clientX; ly = e.clientY; applyTransform(); }});
+window.addEventListener('mouseup', () => {{ dragging = false; }});
+stage.addEventListener('wheel', e => {{
+  e.preventDefault();
+  const rect = stage.getBoundingClientRect();
+  const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+  const factor = e.deltaY < 0 ? 1.12 : 0.89;
+  const nz = Math.max(0.2, Math.min(2.5, state.zoom * factor));
+  state.tx = mx - (mx - state.tx) * (nz / state.zoom);
+  state.ty = my - (my - state.ty) * (nz / state.zoom);
+  state.zoom = nz;
+  applyTransform();
+}}, {{ passive: false }});
+
+document.querySelectorAll('[data-filter]').forEach(btn => btn.addEventListener('click', () => {{
+  state.filter = btn.dataset.filter;
+  document.querySelectorAll('[data-filter]').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+  renderTree();
+}}));
+document.getElementById('zoomIn').onclick = () => {{ state.zoom = Math.min(2.5, state.zoom * 1.18); applyTransform(); }};
+document.getElementById('zoomOut').onclick = () => {{ state.zoom = Math.max(0.2, state.zoom * 0.84); applyTransform(); }};
+document.getElementById('zoomFit').onclick = fitView;
+document.getElementById('themeBtn').onclick = () => {{
+  const cur = document.documentElement.getAttribute('data-theme');
+  document.documentElement.setAttribute('data-theme', cur === 'dark' ? 'light' : 'dark');
+  renderTree();
+}};
+window.addEventListener('keydown', e => {{ if (e.key === 'Escape' && state.selected) {{ state.selected = null; renderTree(); renderDrawer(); }} }});
+
+renderTree();
+renderDrawer();
+fitView();
+window.addEventListener('resize', fitView);
+</script>
+</body>
+</html>
+"""
+    out_path = out_path.resolve()
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(html_doc, encoding="utf-8")
+
+
 def cmd_export_svg(args: argparse.Namespace) -> int:
     docs_dir = Path(args.docs_dir).resolve()
     tree_json = docs_dir / "tree.json"
     canvas_path = docs_dir / "TREE.canvas"
+    project_title = ""
     if tree_json.exists():
-        canvas = build_canvas(_read_json(tree_json))
+        spec = _read_json(tree_json)
+        project_title = spec.get("project", "")
+        canvas = build_canvas(spec, compact=True)
     elif canvas_path.exists():
         canvas = _read_json(canvas_path)
     else:
         print(f"ERROR: Neither {tree_json} nor {canvas_path} found.", file=sys.stderr)
         return 1
     out_path = Path(args.output).resolve()
-    vb_w, vb_h = _write_svg(canvas, out_path)
+    vb_w, vb_h = _write_svg(canvas, out_path, project_title=project_title)
     print(f"Exported SVG -> {out_path} ({vb_w}x{vb_h})")
+    return 0
+
+
+def cmd_export_html(args: argparse.Namespace) -> int:
+    docs_dir = Path(args.docs_dir).resolve()
+    tree_json = docs_dir / "tree.json"
+    if not tree_json.exists():
+        print(f"ERROR: {tree_json} not found.", file=sys.stderr)
+        return 1
+    spec = _read_json(tree_json)
+    out_path = Path(args.output).resolve()
+    _write_html(spec, docs_dir / "TRIALS.md", out_path)
+    print(f"Exported Interactive HTML -> {out_path}")
     return 0
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="trial_tree",
-        description="Local-first research experiment tracker (SVG + Markdown + optional Obsidian Canvas).",
+        description="Local-first research experiment tracker (SVG + Interactive HTML + Markdown + optional Obsidian Canvas).",
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -1166,12 +1637,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_init.add_argument("--force", action="store_true", help="Overwrite existing files")
     p_init.set_defaults(func=cmd_init)
 
-    p_render = sub.add_parser("render", help="Render TREE.svg (+ optional TREE.canvas) from tree.json")
+    p_render = sub.add_parser("render", help="Render TREE.svg + TREE.html (+ optional TREE.canvas) from tree.json")
     p_render.add_argument("docs_dir", help="Docs directory containing tree.json")
     p_render.add_argument("--canvas", action="store_true", help="Also write optional Obsidian TREE.canvas")
     p_render.set_defaults(func=cmd_render)
 
-    p_val = sub.add_parser("validate", help="Validate Canvas JSON, overlaps, wikilinks, and line budgets")
+    p_val = sub.add_parser("validate", help="Validate tree.json, TREE.svg XML, overlaps, wikilinks, and line budgets")
     p_val.add_argument("docs_dir", help="Docs directory to validate")
     p_val.add_argument("--max-overview-lines", type=int, default=100)
     p_val.add_argument("--max-trials-lines", type=int, default=300)
@@ -1188,10 +1659,15 @@ def build_parser() -> argparse.ArgumentParser:
     p_mmd.add_argument("-o", "--output", help="Optional output markdown file")
     p_mmd.set_defaults(func=cmd_export_mermaid)
 
-    p_svg = sub.add_parser("export-svg", help="Render TREE.canvas to a standalone publication-grade SVG")
-    p_svg.add_argument("docs_dir", help="Docs directory containing TREE.canvas")
+    p_svg = sub.add_parser("export-svg", help="Render tree.json/TREE.canvas to a standalone publication-grade SVG")
+    p_svg.add_argument("docs_dir", help="Docs directory containing tree.json or TREE.canvas")
     p_svg.add_argument("-o", "--output", required=True, help="Output .svg path")
     p_svg.set_defaults(func=cmd_export_svg)
+
+    p_html = sub.add_parser("export-html", help="Render a standalone interactive TREE.html viewer")
+    p_html.add_argument("docs_dir", help="Docs directory containing tree.json")
+    p_html.add_argument("-o", "--output", required=True, help="Output .html path")
+    p_html.set_defaults(func=cmd_export_html)
 
     return parser
 

@@ -16,7 +16,7 @@ description: >-
 
 Tracks research attempts, failures, discarded branches, and queued ideas across **local-first files** under `<project>/docs/` without visual clutter, zoom-out text loss, or agent context bloat.
 
-- **Zoom-Safe Primary Visual**: `docs/OVERVIEW.md` embeds `![Trial Tree](TREE.svg)` (rendered by `trial_tree.py render`), so text stays crisp at every zoom level in Obsidian, GitHub, and VS Code (avoiding Obsidian Canvas zoom-out LOD text culling). Pass `--canvas` to also generate an optional interactive `docs/TREE.canvas`.
+- **Zero-Install Interactive + Zoom-Safe Visuals**: `trial_tree.py render` generates both `docs/TREE.svg` (embedded in `OVERVIEW.md` as `![Trial Tree](TREE.svg)` so text stays crisp at any zoom in Obsidian, GitHub & VS Code) and a standalone **`docs/TREE.html`** viewer (click any node to inspect `TRIALS.md` metrics & failure triggers in a side drawer, click Track headers to collapse/expand, filter by status, Light/Dark toggle — zero server or app install). Pass `--canvas` for an optional Obsidian `TREE.canvas`.
 - **Language Adaptation**: Keep section headings in clean English; write prose, takeaways, and labels in the **user's conversation language** (e.g., Korean 개조식 if conversing in Korean, concise technical English if conversing in English).
 - **Templates & Schema**: Read [references/templates.md](./references/templates.md) when initializing a new project.
 - **Deterministic Engine**: Run [scripts/trial_tree.py](./scripts/trial-tree.py) (Python 3.9+ stdlib only) instead of hand-calculating diagram coordinates.
