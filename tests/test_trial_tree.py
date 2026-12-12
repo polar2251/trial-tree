@@ -77,6 +77,7 @@ class TestTrialTree(unittest.TestCase):
             html_txt = html_out.read_text(encoding="utf-8")
             self.assertIn("한글연구프로젝트", html_txt)
             self.assertIn("grp-toggle", html_txt)
+            self.assertIn("zoom-overview", html_txt)
             cjk_lines = trial_tree._wrap_text(
                 "3성분 바인더 분업 가설 및 4조성 50,716원자 MLIP-MD 프로토콜 고정",
                 26,

@@ -1300,6 +1300,12 @@ def _write_html(
   .node-g {{ cursor: pointer; }}
   .node-g:focus-visible rect.card-bg {{ stroke-width: 3.5px; }}
   .grp-toggle {{ cursor: pointer; }}
+  .card-wrap {{ display: flex; flex-direction: column; justify-content: flex-start; height: 100%; font-family: inherit; line-height: 1.45; overflow: hidden; }}
+  .card-t {{ font-size: 15.5px; font-weight: 700; margin-bottom: 5px; }}
+  .card-d {{ font-size: 13.5px; }}
+  svg.zoom-overview .card-wrap {{ justify-content: center; }}
+  svg.zoom-overview .card-t {{ font-size: 23px; font-weight: 800; line-height: 1.24; margin-bottom: 0; }}
+  svg.zoom-overview .card-d {{ display: none; }}
 </style>
 </head>
 <body>
@@ -1508,7 +1514,7 @@ function renderTree() {{
     const sw = sel ? 3.2 : (c.status === 'pass' || c.status === 'root' ? 2 : 1.6);
     body += `<g class="node-g" data-id="${{c.id}}" opacity="${{dim}}" tabindex="0" role="button" aria-label="${{esc(c.title)}}">`;
     body += `<rect class="card-bg" x="${{c.x}}" y="${{c.y}}" width="${{c.width}}" height="${{c.height}}" rx="12" fill="${{fill}}" stroke="${{pal.hex}}" stroke-width="${{sw}}" ${{dash}}/>`;
-    body += `<foreignObject x="${{c.x + 14}}" y="${{c.y + 10}}" width="${{c.width - 28}}" height="${{c.height - 20}}"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family:inherit;line-height:1.45;overflow:hidden"><div style="font-size:15.5px;font-weight:700;color:${{tCol}};margin-bottom:5px">${{pal.glyph}} ${{esc(c.title)}}</div><div style="font-size:13.5px;color:${{mCol}}">${{esc(c.summary)}}</div></div></foreignObject></g>`;
+    body += `<foreignObject x="${{c.x + 14}}" y="${{c.y + 10}}" width="${{c.width - 28}}" height="${{c.height - 20}}"><div xmlns="http://www.w3.org/1999/xhtml" class="card-wrap"><div class="card-t" style="color:${{tCol}}">${{pal.glyph}} ${{esc(c.title)}}</div><div class="card-d" style="color:${{mCol}}">${{esc(c.summary)}}</div></div></foreignObject></g>`;
   }}
   body += '</g>';
   svg.innerHTML = defs + body;
@@ -1529,6 +1535,12 @@ function renderTree() {{
   }});
 }}
 
+function applyTransform() {{
+  const vp = document.getElementById('vp');
+  if (vp) vp.setAttribute('transform', `translate(${{state.tx}},${{state.ty}}) scale(${{state.zoom}})`);
+  svg.classList.toggle('zoom-overview', state.zoom < 0.62);
+}}
+
 function fitView() {{
   const rect = stage.getBoundingClientRect();
   const sx = (rect.width - 40) / bounds.w;
@@ -1536,13 +1548,7 @@ function fitView() {{
   state.zoom = Math.max(0.25, Math.min(1.15, Math.min(sx, sy)));
   state.tx = (rect.width - bounds.w * state.zoom) / 2 - bounds.minX * state.zoom;
   state.ty = 24 - bounds.minY * state.zoom;
-  const vp = document.getElementById('vp');
-  if (vp) vp.setAttribute('transform', `translate(${{state.tx}},${{state.ty}}) scale(${{state.zoom}})`);
-}}
-
-function applyTransform() {{
-  const vp = document.getElementById('vp');
-  if (vp) vp.setAttribute('transform', `translate(${{state.tx}},${{state.ty}}) scale(${{state.zoom}})`);
+  applyTransform();
 }}
 
 let dragging = false, lx = 0, ly = 0;
