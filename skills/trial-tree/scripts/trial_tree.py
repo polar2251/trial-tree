@@ -1040,22 +1040,23 @@ def _write_svg(
         f'  <rect x="{min_x}" y="{min_y}" width="{vb_w}" height="{vb_h}" rx="18" fill="#FFFFFF"/>'
     )
 
-    # 1. Track Groups (floating pill header above group box, matching Obsidian)
+    # 1. Track Group Backgrounds (behind edges & cards)
+    group_pills_svg: list[str] = []
     for n in nodes:
         if n.get("type") != "group":
             continue
         lbl = html.escape(n.get("label", ""))
-        pill_w = max(120, int(_display_width(n.get("label", "")) * 8.2 + 28))
+        pill_w = max(120, int(_display_width(n.get("label", "")) * 8.6 + 32))
         svg.append(
             f'  <rect x="{n["x"]}" y="{n["y"]}" width="{n["width"]}" height="{n["height"]}" '
             f'rx="14" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>'
         )
-        svg.append(
-            f'  <rect x="{n["x"]}" y="{n["y"] - 30}" width="{pill_w}" height="24" '
+        group_pills_svg.append(
+            f'  <rect x="{n["x"]}" y="{n["y"] - 32}" width="{pill_w}" height="26" '
             f'rx="8" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.2"/>'
         )
-        svg.append(
-            f'  <text x="{n["x"] + 14}" y="{n["y"] - 13}" class="font group-label">{lbl}</text>'
+        group_pills_svg.append(
+            f'  <text x="{n["x"] + 14}" y="{n["y"] - 14}" class="font group-label">{lbl}</text>'
         )
 
     # 2. Edges
@@ -1172,6 +1173,8 @@ def _write_svg(
                 )
                 cy += 23
 
+    # 4. Track Group Header Pills (painted last so arrows never cut across Track titles)
+    svg.extend(group_pills_svg)
     svg.append("</svg>\n")
     out_path = out_path.resolve()
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -1299,7 +1302,8 @@ def _write_html(
   .hint {{ position: absolute; left: 14px; bottom: 12px; font-size: 12px; color: var(--muted); background: var(--surface); border: 1px solid var(--border); padding: 5px 10px; border-radius: 8px; pointer-events: none; }}
   .node-g {{ cursor: pointer; }}
   .node-g:focus-visible rect.card-bg {{ stroke-width: 3.5px; }}
-  .grp-toggle {{ cursor: pointer; }}
+  .grp-toggle {{ cursor: pointer; transform-box: fill-box; transform-origin: 0% 100%; transition: transform 140ms ease; }}
+  svg.zoom-overview .grp-toggle {{ transform: scale(1.42); }}
   .card-wrap {{ display: flex; flex-direction: column; justify-content: flex-start; height: 100%; font-family: inherit; line-height: 1.45; overflow: hidden; }}
   .card-t {{ font-size: 15.5px; font-weight: 700; margin-bottom: 5px; }}
   .card-d {{ font-size: 13.5px; }}
@@ -1461,6 +1465,7 @@ function renderTree() {{
   let defs = '<defs>' + colors.map(c => `<marker id="m_${{c.slice(1)}}" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="${{c}}"/></marker>`).join('') + '</defs>';
 
   let body = `<g id="vp" transform="translate(${{state.tx}},${{state.ty}}) scale(${{state.zoom}})">`;
+  let groupPills = '';
   for (const g of groups) {{
     const tid = g.id.replace(/^group_/, '');
     const isCol = state.collapsed.has(tid);
@@ -1470,10 +1475,12 @@ function renderTree() {{
     const pFill = isDark ? '#1E293B' : '#F1F5F9';
     const pText = isDark ? '#E2E8F0' : '#334155';
     body += `<rect x="${{g.x}}" y="${{g.y}}" width="${{g.width}}" height="${{gh}}" rx="14" fill="${{gFill}}" stroke="${{gStroke}}" stroke-width="1.5"/>`;
-    const pw = Math.max(180, g.label.length * 10 + 44);
-    body += `<g class="grp-toggle" data-tid="${{tid}}" tabindex="0" role="button" aria-expanded="${{!isCol}}">`;
-    body += `<rect x="${{g.x}}" y="${{g.y - 30}}" width="${{pw}}" height="26" rx="8" fill="${{pFill}}" stroke="${{gStroke}}" stroke-width="1.2"/>`;
-    body += `<text x="${{g.x + 12}}" y="${{g.y - 12}}" font-size="13.5" font-weight="700" fill="${{pText}}">${{isCol ? '▸' : '▾'}} ${{esc(g.label)}}</text></g>`;
+    let cjkW = 0;
+    for (const ch of g.label) cjkW += ch.charCodeAt(0) > 255 ? 15 : 8.5;
+    const pw = Math.max(180, Math.ceil(cjkW + 46));
+    groupPills += `<g class="grp-toggle" data-tid="${{tid}}" tabindex="0" role="button" aria-expanded="${{!isCol}}">`;
+    groupPills += `<rect x="${{g.x}}" y="${{g.y - 32}}" width="${{pw}}" height="28" rx="8" fill="${{pFill}}" stroke="${{gStroke}}" stroke-width="1.3"/>`;
+    groupPills += `<text x="${{g.x + 12}}" y="${{g.y - 13}}" font-size="14" font-weight="700" fill="${{pText}}">${{isCol ? '▸' : '▾'}} ${{esc(g.label)}}</text></g>`;
     if (isCol) {{
       const cnt = cards.filter(c => c.track === tid).length;
       body += `<text x="${{g.x + 18}}" y="${{g.y + 26}}" font-size="12.5" fill="${{isDark ? '#94A3B8' : '#64748B'}}">${{cnt}} trials collapsed — click Track header to expand</text>`;
@@ -1516,7 +1523,7 @@ function renderTree() {{
     body += `<rect class="card-bg" x="${{c.x}}" y="${{c.y}}" width="${{c.width}}" height="${{c.height}}" rx="12" fill="${{fill}}" stroke="${{pal.hex}}" stroke-width="${{sw}}" ${{dash}}/>`;
     body += `<foreignObject x="${{c.x + 14}}" y="${{c.y + 10}}" width="${{c.width - 28}}" height="${{c.height - 20}}"><div xmlns="http://www.w3.org/1999/xhtml" class="card-wrap"><div class="card-t" style="color:${{tCol}}">${{pal.glyph}} ${{esc(c.title)}}</div><div class="card-d" style="color:${{mCol}}">${{esc(c.summary)}}</div></div></foreignObject></g>`;
   }}
-  body += '</g>';
+  body += groupPills + '</g>';
   svg.innerHTML = defs + body;
 
   svg.querySelectorAll('.node-g').forEach(el => {{

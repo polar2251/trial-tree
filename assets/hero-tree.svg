@@ -18,14 +18,8 @@
   </defs>
   <rect x="-52" y="-188" width="1245" height="1366" rx="18" fill="#FFFFFF"/>
   <rect x="-24" y="184" width="761" height="324" rx="14" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
-  <rect x="-24" y="154" width="257" height="24" rx="8" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.2"/>
-  <text x="-10" y="171" class="font group-label">Track 1 · Retrieval Baseline</text>
   <rect x="-24" y="576" width="761" height="324" rx="14" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
-  <rect x="-24" y="546" width="298" height="24" rx="8" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.2"/>
-  <text x="-10" y="563" class="font group-label">Track 2 · Reranking &amp; Calibration</text>
   <rect x="-24" y="968" width="1189" height="182" rx="14" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
-  <rect x="-24" y="938" width="249" height="24" rx="8" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.2"/>
-  <text x="-10" y="955" class="font group-label">Track 3 · Queued Extensions</text>
   <path d="M 160.0 116.0 C 160.0 161.0, 160.0 161.0, 160.0 206.0" fill="none" stroke="#2E5E4E" stroke-width="2.5" marker-end="url(#arr_2E5E4E)"/>
   <path d="M 320.0 264.0 C 365.0 264.0, 383.0 264.0, 428.0 264.0" fill="none" stroke="#9E474E" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arr_9E474E)"/>
   <rect x="343.5" y="254.0" width="61" height="20" rx="10" fill="#FFFFFF" stroke="#9E474E" stroke-width="1"/>
@@ -94,4 +88,10 @@
   <text x="872" y="1024" class="font card-title" fill="#184144">◇ T3.3 Hard-Negative Mining</text>
   <text x="872" y="1054" class="font card-body" fill="#1F5155">Mine near-miss API pairs to lift</text>
   <text x="872" y="1077" class="font card-body" fill="#1F5155">MRR@10 &gt; 0.80</text>
+  <rect x="-24" y="152" width="272" height="26" rx="8" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.2"/>
+  <text x="-10" y="170" class="font group-label">Track 1 · Retrieval Baseline</text>
+  <rect x="-24" y="544" width="315" height="26" rx="8" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.2"/>
+  <text x="-10" y="562" class="font group-label">Track 2 · Reranking &amp; Calibration</text>
+  <rect x="-24" y="936" width="264" height="26" rx="8" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.2"/>
+  <text x="-10" y="954" class="font group-label">Track 3 · Queued Extensions</text>
 </svg>
